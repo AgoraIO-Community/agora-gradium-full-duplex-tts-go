@@ -46,7 +46,7 @@ stable_contracts:
 
 ## Goal
 
-Add a voice agent with two co-hosts to a Go application. The pipeline is cascaded: Agora's built-in ASR (Ares) transcribes the caller, an Agora-managed OpenAI model writes a reply in which each co-host's words are tagged `{Name}`, and Gradium text-to-speech speaks each part in that co-host's voice. A Go backend issues Agora tokens and starts the agent in an Agora channel through the Agora Go Agent SDK. A browser client joins the same channel over RTC, publishes the microphone, and receives transcripts, agent state and metrics over RTM. The client labels each part of an agent reply with the speaker's name.
+Add a voice agent with two assistants to a Go application. The pipeline is cascaded: Agora's built-in ASR (Ares) transcribes the caller, an Agora-managed OpenAI model writes a reply in which each assistant's words are tagged `{Name}`, and Gradium text-to-speech speaks each part in that assistant's voice. A Go backend issues Agora tokens and starts the agent in an Agora channel through the Agora Go Agent SDK. A browser client joins the same channel over RTC, publishes the microphone, and receives transcripts, agent state and metrics over RTM. The client labels each part of an agent reply with the speaker's name.
 
 This repo is a complete working example: a Gin backend plus a Next.js client. Two-voice Gradium is a preview feature; the SDK routes it to the preview endpoint automatically.
 
@@ -191,14 +191,14 @@ agentID, err := session.Start(ctx)
 
 ### The prompt and greeting
 
-The LLM decides who speaks by tagging. `buildSystemPrompt(first, second)` gives each co-host a short persona and these rules:
+The LLM decides who speaks by tagging. `buildSystemPrompt(first, second)` gives each assistant a persona (the first is the planner, who opens every reply and structures the goal, constraints and next step; the second is the ideas person, who builds on it with ideas or a friendly counterpoint; they talk to each other, hand the choice back to the caller, and say briefly that they have no tools or live data) and these rules:
 
 - Put the speaker's name in braces before their words, for example `{Sydney} Hi! {John} Hello.`
 - Every reply starts with the first speaker.
 - Only the two names go in braces; no other braces, markdown, lists or emoji.
 - Keep replies short and conversational, because they are spoken.
 
-The greeting is spoken through the TTS, so it is tagged as well: `{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?`
+The greeting is spoken through the TTS, so it is tagged as well: `{Sydney} Hi, I'm Sydney. {John} And I'm John. We're here to help you plan and brainstorm — what are you working on?`
 
 ### What the SDK does for you
 
@@ -290,7 +290,7 @@ make verify-web      # doctor, client tests, API contract checks, Next build
 cd server && go vet ./... && go test -count=1 ./...
 ```
 
-These need no live credentials. For a live check, put your `GRADIUM_API_KEY` in `server/.env`, run `make dev`, open the client, allow the microphone and speak. Both co-hosts greet you in their own voices, the transcript shows your turns and each agent reply split into labelled Sydney and John bubbles, and ending the call stops the agent.
+These need no live credentials. For a live check, put your `GRADIUM_API_KEY` in `server/.env`, run `make dev`, open the client, allow the microphone and speak. Both assistants greet you in their own voices, the transcript shows your turns and each agent reply split into labelled Sydney and John bubbles, and ending the call stops the agent.
 
 ## Gotchas
 

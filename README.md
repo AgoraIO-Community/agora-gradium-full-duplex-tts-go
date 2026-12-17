@@ -1,6 +1,6 @@
 # agora-gradium-two-voice-go
 
-A voice agent with two co-hosts, Sydney and John, who answer together in two different Gradium voices. It is built with the [Agora Go Agent SDK](https://github.com/AgoraIO/agora-agents-go). A Next.js voice client talks to a Go Gin backend that issues Agora tokens and starts a cascaded agent: Agora's built-in speech recognition, an Agora-managed OpenAI model and Gradium text-to-speech with two speakers. The client shows live transcripts labelled by speaker, agent state and latency metrics over RTM.
+A voice agent with two assistants, Sydney and John, who answer together in two different Gradium voices. It is built with the [Agora Go Agent SDK](https://github.com/AgoraIO/agora-agents-go). A Next.js voice client talks to a Go Gin backend that issues Agora tokens and starts a cascaded agent: Agora's built-in speech recognition, an Agora-managed OpenAI model and Gradium text-to-speech with two speakers. The client shows live transcripts labelled by speaker, agent state and latency metrics over RTM.
 
 Two-voice Gradium is a preview feature. The SDK routes the whole session to the preview endpoint for you, so no extra code or headers are needed.
 
@@ -35,7 +35,7 @@ cd my-two-voice-agent
 GRADIUM_API_KEY=your_gradium_api_key
 ```
 
-The two co-hosts, Sydney and John, already have default Gradium voices. See [Environment variables](#environment-variables) to override them.
+The two assistants, Sydney and John, already have default Gradium voices. Sydney is the planner (organised and warm, opens every reply, reflects back the goal, constraints and next step) and John is the ideas person (inventive and a little playful, builds on Sydney with concrete ideas or a friendly counterpoint); they also talk to each other, then hand the choice back to you. They have no tools or live data, so they plan around that and never invent prices or bookings. See [Environment variables](#environment-variables) to override them.
 
 Then install dependencies and start both processes:
 
@@ -96,7 +96,7 @@ The LLM writes the speaker's name in braces before that speaker's words:
 {Sydney} Good question! {John} Short answer: yes.
 ```
 
-Gradium switches voice at each tag and does not speak the tags. Every reply starts in the first speaker's voice, so untagged text is spoken by the first speaker. The system prompt in [`server/agent.go`](./server/agent.go) is built from the configured names. It tells the LLM to tag every turn, start with the first speaker, keep replies short and spoken, and use no other braces or markdown. The greeting is spoken through the same TTS, so it is tagged too: `{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?`
+Gradium switches voice at each tag and does not speak the tags. Every reply starts in the first speaker's voice, so untagged text is spoken by the first speaker. The system prompt in [`server/agent.go`](./server/agent.go) is built from the configured names. It tells the LLM to tag every turn, start with the first speaker, keep replies short and spoken, and use no other braces or markdown. The greeting is spoken through the same TTS, so it is tagged too: `{Sydney} Hi, I'm Sydney. {John} And I'm John. We're here to help you plan and brainstorm — what are you working on?`
 
 The agent transcript keeps the tags. The client splits each agent turn with `parseSpeakerSegments` in [`client/src/lib/speaker-tags.ts`](./client/src/lib/speaker-tags.ts) and shows one bubble per speaker, labelled with the name and without the braces.
 

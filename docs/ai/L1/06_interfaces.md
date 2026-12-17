@@ -105,7 +105,7 @@ Resolved start body (abridged; print the full one with `cd server && go test -ru
   "preset": "openai_gpt_4o_mini",
   "properties": {
     "asr": { "vendor": "ares", "language": "en-US" },
-    "llm": { "style": "openai", "greeting_message": "{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?", "system_messages": [{ "role": "system", "content": "..." }] },
+    "llm": { "style": "openai", "greeting_message": "{Sydney} Hi, I'm Sydney. {John} And I'm John. We're here to help you plan and brainstorm — what are you working on?", "system_messages": [{ "role": "system", "content": "..." }] },
     "tts": { "vendor": "gradium", "params": { "api_key": "...", "speakers": [{ "name": "Sydney", "voice_id": "..." }, { "name": "John", "voice_id": "..." }] } },
     "turn_detection": { "language": "en-US" }
   }

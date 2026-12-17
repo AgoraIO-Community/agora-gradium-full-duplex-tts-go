@@ -24,6 +24,15 @@ export function QuickstartPreCallCard({ isLoading, error, onStartConversation }:
         Built on Agora&apos;s flagship Conversational AI engine, for effortless agentic conversations.
       </p>
 
+      <div className="mt-6 text-sm leading-6 text-muted-foreground">
+        <p className="text-xs uppercase tracking-wide">Try saying</p>
+        <ul className="mt-1 space-y-1">
+          <li>&quot;Help me plan a weekend trip&quot;</li>
+          <li>&quot;I need ideas for a team offsite&quot;</li>
+          <li>&quot;Help me plan a product launch&quot;</li>
+        </ul>
+      </div>
+
       <Button
         onClick={onStartConversation}
         disabled={isLoading}

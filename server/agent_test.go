@@ -191,7 +191,7 @@ func TestSystemPromptAndGreetingUseSpeakerTags(t *testing.T) {
 	if strings.Contains(prompt, "Sydney") || strings.Contains(prompt, "John") {
 		t.Fatalf("prompt should use the configured names only:\n%s", prompt)
 	}
-	if got := buildGreeting("Sydney", "John"); got != "{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?" {
+	if got := buildGreeting("Sydney", "John"); got != "{Sydney} Hi, I'm Sydney. {John} And I'm John. We're here to help you plan and brainstorm — what are you working on?" {
 		t.Fatalf("unexpected greeting %q", got)
 	}
 }

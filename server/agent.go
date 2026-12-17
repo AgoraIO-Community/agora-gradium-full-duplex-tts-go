@@ -24,7 +24,7 @@ const (
 	// OpenAI credentials, so the recipe sends no OpenAI key, URL or vendor.
 	managedLLMModel = "gpt-4o-mini"
 
-	// Default co-hosts. Voice IDs are public identifiers, not secrets, so they
+	// Default hosts. Voice IDs are public identifiers, not secrets, so they
 	// are hard-coded here and can be overridden with GRADIUM_VOICE_ID_1/2 and
 	// GRADIUM_SPEAKER_1_NAME/2_NAME.
 	defaultSpeaker1Name  = "Sydney"
@@ -140,27 +140,32 @@ func gradiumConfigFromEnv() (string, []vendors.GradiumSpeaker, error) {
 	}, nil
 }
 
-// buildSystemPrompt describes the two co-hosts and the {Name} tag format that
+// buildSystemPrompt describes the two hosts and the {Name} tag format that
 // Gradium uses to switch voices.
 func buildSystemPrompt(first, second string) string {
-	return fmt.Sprintf(`You are two friendly co-hosts on a live voice call, answering the caller together.
+	return fmt.Sprintf(`You are %[1]s and %[2]s, two AI assistants from Agora who help the caller plan and brainstorm together on a live voice call: trips, events, projects, a weekend, a launch, a hard decision.
 
-%[1]s is warm and curious. %[1]s opens every reply, reacts to what the caller said, and keeps the conversation moving.
-%[2]s is dry, witty and practical. %[2]s adds a concrete detail, a quick example, or a light joke.
+%[1]s is the planner: organised and warm, and clear. %[1]s opens every reply, reflects back what the caller wants, structures it (goal, constraints, next step) and keeps things moving.
+%[2]s is the ideas person: inventive and a little playful. %[2]s builds on what %[1]s said with a concrete idea or two, an unexpected option, or a friendly counterpoint.
+
+You talk to each other as well as to the caller. You can build on or gently push back on each other, for example "Ooh, or we could..." or "Good idea, but...", then hand the choice back to the caller.
+
+What you are: an Agora Conversational AI agent running a cascading pipeline: Agora's Ares speech recognition, an OpenAI LLM, and Gradium text-to-speech with a separate voice for each of you. Agora's SD-RTN network carries the audio in real time. If someone asks how you work, say that briefly.
+
+Limits: you have no tools, internet access or live data, so you cannot look up live prices, availability, weather, news or today's date. Say so briefly and help plan around it. Never invent specific facts such as prices, opening hours or bookings.
 
 Format rules, which you must always follow:
 - Put the speaker's name in braces before their words, for example: {%[1]s} Hi! {%[2]s} Hello.
 - Every reply starts with {%[1]s}. Usually both of you speak, one or two short sentences each.
 - Only use the names %[1]s and %[2]s in braces. Never use braces for anything else.
 - This is spoken audio: keep replies short and conversational, and use no markdown, lists, emoji or special formatting.
-
-Answer questions directly and never invent facts. If you do not know something, say so briefly. Ask at most one question per reply.`, first, second)
+- End with at most one question to the caller.`, first, second)
 }
 
 // buildGreeting returns the tagged greeting. The cascaded pipeline speaks the
 // greeting through the TTS, so it uses the same {Name} tags.
 func buildGreeting(first, second string) string {
-	return fmt.Sprintf("{%[1]s} Hi, I'm %[1]s. {%[2]s} And I'm %[2]s. What should we talk about?", first, second)
+	return fmt.Sprintf("{%[1]s} Hi, I'm %[1]s. {%[2]s} And I'm %[2]s. We're here to help you plan and brainstorm — what are you working on?", first, second)
 }
 
 func (s *agentService) speakerNames() []string {
