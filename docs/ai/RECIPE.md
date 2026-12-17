@@ -225,7 +225,7 @@ To see the exact request without calling Agora, run `cd server && go test -run T
 
 ### Transcripts and the Agents label
 
-Caller transcripts come from Ares. Agent transcripts carry the LLM text, tags included. The client uses `AgoraVoiceAI.init({ rtcEngine, rtmEngine, renderMode: TranscriptHelperMode.TEXT })` from `agora-agent-client-toolkit`, then listens for `TRANSCRIPT_UPDATED`, `AGENT_STATE_CHANGED`, `AGENT_METRICS`, `MESSAGE_ERROR` and `AGENT_ERROR`, and calls `ai.subscribeMessage(channel)`. Map caller and agent by the actual UIDs, not heuristics.
+Caller transcripts come from Ares. Agent transcripts carry the spoken text, which does not say which voice spoke. The client uses `AgoraVoiceAI.init({ rtcEngine, rtmEngine, renderMode: TranscriptHelperMode.TEXT })` from `agora-agent-client-toolkit`, then listens for `TRANSCRIPT_UPDATED`, `AGENT_STATE_CHANGED`, `AGENT_METRICS`, `MESSAGE_ERROR` and `AGENT_ERROR`, and calls `ai.subscribeMessage(channel)`. Map caller and agent by the actual UIDs, not heuristics.
 
 The agent transcript text does not say which voice spoke, so `QuickstartTranscriptPanel` shows each agent message as one bubble labelled `AGENT_LABEL` (`Agents`). If `{Name}` tags ever appear in the text, `stripSpeakerTags` in `client/src/lib/speaker-tags.ts` removes them, so braces never show:
 
