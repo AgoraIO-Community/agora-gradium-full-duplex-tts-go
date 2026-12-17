@@ -53,7 +53,7 @@ PORT=8000
 | `GRADIUM_API_KEY`        | Go (server) | Yes      | `tts.params.api_key`; add by hand (the Agora CLI does not write it).  |
 | `GRADIUM_VOICE_ID_1`     | Go (server) | No       | Default `jtEKaLYNn6iif5PR`. First speaker's `voice_id` in `tts.params.speakers`. |
 | `GRADIUM_VOICE_ID_2`     | Go (server) | No       | Default `KWJiFWu2O9nMPYcR`. Second speaker's `voice_id`.              |
-| `GRADIUM_SPEAKER_1_NAME` | Go (server) | No       | Default `Sydney`. Opens every reply. No `{` or `}`.                   |
+| `GRADIUM_SPEAKER_1_NAME` | Go (server) | No       | Default `Sydney`. No `{` or `}`.                                      |
 | `GRADIUM_SPEAKER_2_NAME` | Go (server) | No       | Default `John`. Must differ from speaker 1.                          |
 | `PORT`                   | Go (server) | No       | Default `8000` (`main.go`).                                            |
 | `AGENT_BACKEND_URL`      | Next build  | Yes for rewrites | Empty/missing means no `/api/*` rewrites are registered.       |

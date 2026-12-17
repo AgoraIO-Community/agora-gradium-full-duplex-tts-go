@@ -36,7 +36,7 @@ Implement these pieces in order:
 9. Implement `client/src/services/api.ts` as the only browser API facade for `getConfig`, `startAgent`, and `stopAgent`.
 10. Implement `LandingPage.tsx` to fetch config, start the agent, create/login/subscribe RTM, mount the conversation, renew RTC and RTM tokens with UID-specific `getConfig` calls, and log out RTM on end.
 11. Implement `ConversationComponent.tsx` with StrictMode-safe RTC provider usage, `useJoin`, `useLocalMicrophoneTrack`, `usePublish`, `AgoraVoiceAI.init`, toolkit event subscriptions, raw RTM fallback parsing, token renewal, and explicit end-call media release.
-12. Implement transcript helpers in `client/src/lib/conversation.ts` that remap toolkit `uid="0"` to the local UID before side-of-screen or speaker mapping logic, and `client/src/lib/speaker-tags.ts` that splits agent text on `{Name}` tags into labelled segments.
+12. Implement transcript helpers in `client/src/lib/conversation.ts` that remap toolkit `uid="0"` to the local UID before side-of-screen or speaker mapping logic, and `client/src/lib/speaker-tags.ts` with the `Agents` label and `stripSpeakerTags`, which removes `{Name}` tags from agent text.
 13. Add verification scripts for no `client/app/api/**/route.ts`, rewrite/fetch contract checks, local rewrite stub checks, Go fake-server smoke checks, and Go unit tests.
 
 ## Required Copy-Forward Invariants

@@ -36,8 +36,6 @@ export async function getConfig(options?: { channel?: string; uid?: string | num
 
 export interface StartAgentResult {
   agentId: string
-  /** Speaker names in order; the first speaker opens every reply. */
-  speakers: string[]
 }
 
 export async function startAgent(channelName: string, rtcUid: number, userUid: number): Promise<StartAgentResult> {
@@ -58,11 +56,7 @@ export async function startAgent(channelName: string, rtcUid: number, userUid: n
   if (result.code !== 0 || !result.data?.agent_id) {
     throw new Error(result.msg || 'Failed to start agent')
   }
-  const speakers: unknown = result.data.speakers
-  return {
-    agentId: result.data.agent_id,
-    speakers: Array.isArray(speakers) ? speakers.filter((name): name is string => typeof name === 'string') : [],
-  }
+  return { agentId: result.data.agent_id }
 }
 
 export async function stopAgent(agentId: string): Promise<void> {

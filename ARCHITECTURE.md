@@ -41,8 +41,8 @@ Agora Cloud Services
 ## Shared Flow
 
 1. `GET /api/get_config` returns app ID, token, channel, user UID, and agent UID.
-2. `POST /api/startAgent` creates a cascaded agent session scoped to the requesting user: Agora ASR (`asr.vendor=ares`, `asr.language=en-US`), an Agora-managed OpenAI model (`gpt-4o-mini`, sent as the `openai_gpt_4o_mini` preset with no key or URL) and Gradium TTS with two speakers (`tts.params.speakers`). The SDK detects the Gradium speakers list and routes the session to the Agora preview endpoint with `agora-feature` set to `agentkit.PreviewFeatureGradiumSpeakers`. The response includes the speaker names for the client's transcript labels.
-3. The agent joins RTC, publishes audio, and emits transcript events over RTM. Agent transcript text carries `{Name}` speaker tags; the client splits it into labelled segments.
+2. `POST /api/startAgent` creates a cascaded agent session scoped to the requesting user: Agora ASR (`asr.vendor=ares`, `asr.language=en-US`), an Agora-managed OpenAI model (`gpt-4o-mini`, sent as the `openai_gpt_4o_mini` preset with no key or URL) and Gradium TTS with two speakers (`tts.params.speakers`). The SDK detects the Gradium speakers list and routes the session to the Agora preview endpoint with `agora-feature` set to `agentkit.PreviewFeatureGradiumSpeakers`.
+3. The agent joins RTC, publishes audio, and emits transcript events over RTM. The transcript does not say which voice spoke, so the client labels every agent line `Agents` and strips any `{Name}` tags.
 4. `POST /api/stopAgent` stops the in-memory session or falls back to stateless stop by agent ID through `PreviewRequestOptions(PreviewFeatureGradiumSpeakers)` (`AgoraClient.StopAgent` is production-only).
 
 ## API Contract

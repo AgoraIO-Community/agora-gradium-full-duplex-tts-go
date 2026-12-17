@@ -8,8 +8,6 @@ export interface AgoraTokenData {
   agentId?: string
   appId?: string // `app_id` returned by backend `
   agentUid?: string // `NEXT_PUBLIC_AGENT_UID`
-  /** Two-voice speaker names from /api/startAgent, first speaker first. */
-  speakers?: string[]
 }
 
 export interface AgoraRenewalTokens {

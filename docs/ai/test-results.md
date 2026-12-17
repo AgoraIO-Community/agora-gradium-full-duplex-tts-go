@@ -11,7 +11,7 @@ Verification record, 2026-12-17.
 | --- | --- |
 | `make fmt` | pass |
 | `go vet ./...` (in `server/`) | pass |
-| `make test` | pass: Go server tests and 9 client unit tests (`speaker-tags.test.ts`) |
+| `make test` | pass: Go server tests (including the golden prompt check) and 7 client unit tests (`speaker-tags.test.ts`) |
 | `make typecheck-web` | pass (`tsc --noEmit`, Biome) |
 | `make build-backend` | pass |
 | `make verify-web` | pass |
@@ -26,4 +26,8 @@ Started the backend with Agora values and no Gradium env. It logged `configurati
 
 ## Live session
 
-Not run yet: no live two-voice session has been tested with a real Gradium key.
+Tested live with a microphone on 2026-12-17, using a real Gradium key:
+
+- Two voices: both hosts spoke in their own Gradium voices.
+- The session started and ran on the preview route.
+- Issue found: every agent line in the transcript was labelled with the first speaker's name. The transcript text the client receives does not carry the `{Name}` tags, so the client cannot tell which voice spoke. Fixed by labelling every agent line `Agents` and dropping the `speakers` field from the start response.

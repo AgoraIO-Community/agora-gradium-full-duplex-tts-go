@@ -27,7 +27,8 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Auth: Token007 generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`
 - Default agent config: cascaded pipeline — `vendors.NewAresSTT()` (Agora ASR, `en-US`), `vendors.NewOpenAI` with the Agora-managed `gpt-4o-mini` (no key, URL or vendor), and `vendors.NewGradiumTTS` with two `Speakers`; the SDK routes two-voice Gradium sessions to the preview endpoint (`agentkit.PreviewFeatureGradiumSpeakers`)
 - Requires only `GRADIUM_API_KEY` in `server/.env`; optional `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2` (defaults `jtEKaLYNn6iif5PR` / `KWJiFWu2O9nMPYcR`) and `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` (default Sydney / John). Voice selection lives in `gradiumConfigFromEnv`
-- The system prompt and greeting are built from the speaker names and use `{Name}` tags; the client parses those tags in `client/src/lib/speaker-tags.ts`
+- The system prompt keeps the two hosts on helping the caller plan and brainstorm a voice AI agent. It and the greeting are built from the speaker names and use `{Name}` tags; every reply starts with a tag, and either host may open. The prompt follows Gradium's full-duplex TTS guidance (https://docs.gradium.ai/guides/full-duplex-tts): short turns, frequent switches, each line adds something, plain punctuation, numbers as words
+- The transcript does not say which voice spoke, so the client labels every agent line `Agents` and `stripSpeakerTags` in `client/src/lib/speaker-tags.ts` removes any `{Name}` tags
 - SDK: `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later (`server/go.mod`; a local `replace` is used until v2.21.0 is published)
 - Stop-by-ID fallback must use `PreviewRequestOptions`; `AgoraClient.StopAgent` is production-only
 
@@ -60,8 +61,9 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - `client/src/components/LandingPage.tsx`: conversation entry point, RTM login, token renewal.
 - `client/src/components/ConversationComponent.tsx`: core real-time UI, RTC join, `AgoraVoiceAI`, mic UI.
 - `client/src/services/api.ts`: browser API client.
-- `client/src/lib/speaker-tags.ts`: pure `{Name}` tag parser for agent transcripts (unit-tested).
-- `client/src/components/QuickstartTranscriptPanel.tsx`: renders one labelled bubble per speaker.
+- `client/src/lib/speaker-tags.ts`: the `Agents` label and `stripSpeakerTags` for agent transcripts (unit-tested).
+- `client/src/components/QuickstartTranscriptPanel.tsx`: renders the transcript; every agent line is labelled `Agents`.
+- `server/testdata/system-prompt.txt`: the default prompt rendered with Sydney and John; byte-identical in the Go, Python and Next.js versions of this recipe.
 - `server/main.go`: Gin entrypoints.
 - `server/agent.go`: Agora agent lifecycle wrapper.
 
@@ -72,8 +74,9 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Keep RTC client creation StrictMode-safe.
 - Keep transcript speaker mapping based on actual UIDs, not heuristics.
 - Mute sends silence before releasing the mic: `setVolume(0)`, then `setEnabled(false)` after `MUTE_RELEASE_DELAY_MS` (1.5 s). Never stop or unpublish the track immediately, or turn detection never ends the user's turn.
-- Keep the `{Name}` format rules in the system prompt; Gradium switches voices on those tags and the client labels transcripts from them.
-- Keep `speaker-tags.ts` and its test identical across the Go, Python and Next.js versions of this recipe.
+- Keep the `{Name}` format rules in the system prompt; Gradium switches voices on those tags.
+- Do not label agent transcript lines by speaker: the transcript does not say which voice spoke.
+- Keep `speaker-tags.ts`, its test, and the rendered prompt (`server/testdata/system-prompt.txt`) identical across the Go, Python and Next.js versions of this recipe.
 
 ## Working Rules
 

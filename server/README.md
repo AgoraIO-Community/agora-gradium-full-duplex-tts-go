@@ -102,7 +102,7 @@ agora quickstart env write .
 - `POST /startAgent`
 - `POST /stopAgent`
 
-`/get_config` returns a one-hour combined RTC + RTM token. `/startAgent` starts a cascaded agent: `vendors.NewAresSTT()` (Agora ASR, `asr.language` `en-US` from the turn detection language), `vendors.NewOpenAI` with the Agora-managed `gpt-4o-mini` (the SDK sends it as the `openai_gpt_4o_mini` preset, with no key or URL) and `vendors.NewGradiumTTS` with two `Speakers` (sent in order as `tts.params.speakers`). The SDK routes the session to the preview endpoint because the Gradium config has speakers. The response adds `speakers`, the speaker names in order. `/stopAgent` uses the live session when known, otherwise `Agents.Stop` with `PreviewRequestOptions(PreviewFeatureGradiumSpeakers)`.
+`/get_config` returns a one-hour combined RTC + RTM token. `/startAgent` starts a cascaded agent: `vendors.NewAresSTT()` (Agora ASR, `asr.language` `en-US` from the turn detection language), `vendors.NewOpenAI` with the Agora-managed `gpt-4o-mini` (the SDK sends it as the `openai_gpt_4o_mini` preset, with no key or URL) and `vendors.NewGradiumTTS` with two `Speakers` (sent in order as `tts.params.speakers`). The SDK routes the session to the preview endpoint because the Gradium config has speakers. `/stopAgent` uses the live session when known, otherwise `Agents.Stop` with `PreviewRequestOptions(PreviewFeatureGradiumSpeakers)`.
 
 Empty or whitespace-only values count as unset. Voice selection lives in one function, `gradiumConfigFromEnv` in `agent.go`; change it to pick voices another way (per-user choice, database, UI picker), since the SDK just takes a `speakers` list.
 

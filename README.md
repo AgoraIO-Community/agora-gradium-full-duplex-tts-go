@@ -1,6 +1,6 @@
 # agora-gradium-two-voice-go
 
-A voice agent with two assistants, Sydney and John, who answer together in two different Gradium voices. It is built with the [Agora Go Agent SDK](https://github.com/AgoraIO/agora-agents-go). A Next.js voice client talks to a Go Gin backend that issues Agora tokens and starts a cascaded agent: Agora's built-in speech recognition, an Agora-managed OpenAI model and Gradium text-to-speech with two speakers. The client shows live transcripts labelled by speaker, agent state and latency metrics over RTM.
+A voice agent with two assistants, Sydney and John, who help you plan and brainstorm a voice AI agent of your own, talking together in two different Gradium voices. It is built with the [Agora Go Agent SDK](https://github.com/AgoraIO/agora-agents-go). A Next.js voice client talks to a Go Gin backend that issues Agora tokens and starts a cascaded agent: Agora's built-in speech recognition, an Agora-managed OpenAI model and Gradium text-to-speech with two speakers. The client shows live transcripts, agent state and latency metrics over RTM.
 
 Two-voice Gradium is a preview feature. The SDK routes the whole session to the preview endpoint for you, so no extra code or headers are needed.
 
@@ -35,7 +35,7 @@ cd my-two-voice-agent
 GRADIUM_API_KEY=your_gradium_api_key
 ```
 
-The two assistants, Sydney and John, already have default Gradium voices. Sydney is the planner (organised and warm, opens every reply, reflects back the goal, constraints and next step) and John is the ideas person (inventive and a little playful, builds on Sydney with concrete ideas or a friendly counterpoint); they also talk to each other, then hand the choice back to you. They have no tools or live data, so they plan around that and never invent prices or bookings. See [Environment variables](#environment-variables) to override them.
+The two assistants, Sydney and John, already have default Gradium voices. They help you plan a voice AI agent: what it is for, its persona and prompt, a cascading pipeline or a speech-to-speech model, vendors and voices, latency and turn-taking, tools, and testing. Sydney is the planner (organised and warm, turns what you want into a goal, constraints and a next step) and John is the ideas person (inventive and a little playful, suggests concrete options or a friendly counterpoint). Either of them can speak first. They talk to each other in short turns, then hand the choice back to you. They have no tools or live data, so they never invent prices or limits and point you to the Agora documentation instead. See [Environment variables](#environment-variables) to override them.
 
 Then install dependencies and start both processes:
 
@@ -68,7 +68,7 @@ Set these in `server/.env` (template: [`server/.env.example`](server/.env.exampl
 | `GRADIUM_API_KEY` | yes | | Gradium API key. Server-side only. |
 | `GRADIUM_VOICE_ID_1` | no | `jtEKaLYNn6iif5PR` | Gradium voice ID for the first speaker (flagship, feminine, en-US, joyful and airy). |
 | `GRADIUM_VOICE_ID_2` | no | `KWJiFWu2O9nMPYcR` | Gradium voice ID for the second speaker (flagship, masculine, en-US, warm low radio-broadcaster). |
-| `GRADIUM_SPEAKER_1_NAME` | no | `Sydney` | Name of the first speaker. It opens every reply. |
+| `GRADIUM_SPEAKER_1_NAME` | no | `Sydney` | Name of the first speaker. |
 | `GRADIUM_SPEAKER_2_NAME` | no | `John` | Name of the second speaker. |
 | `PORT` | no | `8000` | Go backend port. |
 
@@ -82,7 +82,7 @@ The client needs `AGENT_BACKEND_URL` so Next rewrites `/api/*` to the Go backend
 
 1. The browser calls `/api/get_config`. Next rewrites it to Go, which returns the app ID, channel, user UID, agent UID and a combined RTC + RTM token.
 2. The browser joins RTC, logs in to RTM and publishes the microphone.
-3. The browser calls `/api/startAgent`. The backend builds the cascaded agent (Ares ASR, managed OpenAI, two-voice Gradium TTS) and starts a session. The response includes the speaker names.
+3. The browser calls `/api/startAgent`. The backend builds the cascaded agent (Ares ASR, managed OpenAI, two-voice Gradium TTS) and starts a session. The response carries the agent ID.
 4. Transcripts, agent state, metrics and errors reach the browser over RTM.
 5. `/api/stopAgent` ends the session. If the in-memory session is gone, for example after a restart, the backend stops the agent by ID with the preview request options.
 
@@ -96,9 +96,19 @@ The LLM writes the speaker's name in braces before that speaker's words:
 {Sydney} Good question! {John} Short answer: yes.
 ```
 
-Gradium switches voice at each tag and does not speak the tags. Every reply starts in the first speaker's voice, so untagged text is spoken by the first speaker. The system prompt in [`server/agent.go`](./server/agent.go) is built from the configured names. It tells the LLM to tag every turn, start with the first speaker, keep replies short and spoken, and use no other braces or markdown. The greeting is spoken through the same TTS, so it is tagged too: `{Sydney} Hi, I'm Sydney. {John} And I'm John. We're here to help you plan and brainstorm — what are you working on?`
+Gradium switches voice at each tag and does not speak the tags. Untagged text is spoken in the first speaker's voice, so the prompt asks for a tag at the start of every reply. Either assistant can open, whoever has the most useful thing to say, which keeps the hand-offs natural. The system prompt in [`server/agent.go`](./server/agent.go) is built from the configured names. It keeps the assistants on planning your voice agent, tells the LLM to tag every turn, and asks for short spoken turns with plain punctuation and no other braces or markdown. The greeting is spoken through the same TTS, so it is tagged too: `{Sydney} Hi, I'm Sydney. {John} And I'm John. We help you plan and brainstorm voice agents. What would you like to build?`
 
-The agent transcript keeps the tags. The client splits each agent turn with `parseSpeakerSegments` in [`client/src/lib/speaker-tags.ts`](./client/src/lib/speaker-tags.ts) and shows one bubble per speaker, labelled with the name and without the braces.
+The transcript text the client receives does not say which voice spoke, so the client labels every agent line **Agents**. `stripSpeakerTags` in [`client/src/lib/speaker-tags.ts`](./client/src/lib/speaker-tags.ts) removes any `{Name}` tags that do reach the client, so braces never show.
+
+### Prompting two voices
+
+The prompt follows Gradium's [full-duplex TTS guidance](https://docs.gradium.ai/guides/full-duplex-tts). Keep these in mind if you edit it:
+
+- Keep turns short and switch speakers often: one to three sentences, no more than about thirty-five words a turn.
+- Make every line add something. A reply that only agrees sounds empty when spoken.
+- Use plain punctuation (full stops, commas, question marks and exclamation marks), contractions, and a plain ending.
+- Write numbers, percentages and units as words.
+- Avoid quoted example phrases in the prompt, because the model tends to repeat them word for word.
 
 Sessions whose TTS is Gradium with a `speakers` list use Agora's preview endpoint. The SDK detects this from the start request and routes the session there automatically; single-voice Gradium stays on the production endpoint. Stopping an agent by ID without its session uses `PreviewRequestOptions(agentkit.PreviewFeatureGradiumSpeakers)`, because `AgoraClient.StopAgent` always targets production.
 
@@ -129,6 +139,7 @@ Deploy `client/` and `server/` separately. Set `AGENT_BACKEND_URL` in the Next.j
 - **Frontend cannot reach the backend:** confirm the Go service is running and `AGENT_BACKEND_URL` points to it.
 - **Agent does not join:** confirm Conversational AI is enabled on the project and the Gradium key and both voice IDs are valid. Two-voice sessions run only on the preview endpoint, so confirm the SDK is v2.21.0 or later.
 - **Agent reads the names aloud or uses one voice:** the LLM dropped the `{Name}` tags. Keep the format rules if you edit the system prompt.
+- **Every agent line is labelled Agents:** this is expected. The transcript does not say which voice spoke.
 - **Still stuck:** run `agora project doctor --deep`.
 
 ## License

@@ -41,7 +41,7 @@ agent := agentkit.NewAgent(
 
 - **ASR:** `AresSTT` is Agora's built-in ASR and needs no key. The language comes from `TurnDetectionConfig.Language` and is sent as `asr.language`.
 - **LLM:** `NewOpenAI` with only `Model` set runs in Agora-managed mode. The supported managed models are `gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-nano` and `gpt-5-mini`; the SDK panics if `BaseURL` or `Vendor` is set without `APIKey`. On the wire the SDK sends the top-level `preset: openai_gpt_4o_mini` and an `llm` block with no key, URL or model.
-- **TTS:** `GradiumTTSOptions.Speakers` is sent in order as `tts.params.speakers`. Each reply starts with the first speaker; a `{Name}` tag in the LLM output switches voice until the next tag. `NewGradiumTTS` panics on empty, blank, duplicate or brace-containing names, and on `VoiceID` set together with `Speakers`; `gradiumConfigFromEnv` checks the names first so misconfiguration is an error, not a panic.
+- **TTS:** `GradiumTTSOptions.Speakers` is sent in order as `tts.params.speakers`. Untagged text at the start of a reply is spoken by the first speaker; a `{Name}` tag in the LLM output switches voice until the next tag. The prompt asks for a tag at the start of every reply, so either speaker may open. `NewGradiumTTS` panics on empty, blank, duplicate or brace-containing names, and on `VoiceID` set together with `Speakers`; `gradiumConfigFromEnv` checks the names first so misconfiguration is an error, not a panic.
 - **Preview routing:** on `Start`, the SDK sees `tts.vendor: gradium` with a non-empty `speakers` list and binds the session to the preview endpoint with `agentkit.PreviewFeatureGradiumSpeakers`. Single-voice Gradium stays on production. `server/go.mod` requires v2.21.0, the first SDK release with this; a local `replace` stands in until it is published.
 
 ## Session Options
@@ -76,7 +76,7 @@ agentID, err := session.Start(ctx)
 
 ### Change the prompt
 
-Edit `buildSystemPrompt(first, second)` in `server/agent.go`; it is sent as the LLM system message. Keep the format rules: the `{Name}` tag before each speaker's words, every reply starting with the first speaker, short spoken replies, and no other braces or markdown. The client labels transcripts from the same tags.
+Edit `buildSystemPrompt(first, second)` in `server/agent.go`; it is sent as the LLM system message. The prompt keeps the hosts on planning a voice AI agent. Keep the format rules: a `{Name}` tag at the start of every reply and before each speaker's words, plain punctuation, and no other braces or markdown. Follow Gradium's full-duplex guidance (https://docs.gradium.ai/guides/full-duplex-tts): short turns, frequent switches, each line adds something, numbers as words, and no quoted example phrases. Update `server/testdata/system-prompt.txt` with the new default; `TestSystemPromptMatchesGolden` checks it.
 
 ### Change the greeting
 
@@ -103,13 +103,12 @@ Voices default to Sydney (`jtEKaLYNn6iif5PR`) and John (`KWJiFWu2O9nMPYcR`). Set
   "data": {
     "agent_id": "string",
     "channel_name": "string",
-    "status": "started",
-    "speakers": ["Sydney", "John"]
+    "status": "started"
   }
 }
 ```
 
-The client stores `agent_id` and `speakers` in `agoraData`. It passes `agent_id` to `/api/stopAgent` and `speakers` to `QuickstartTranscriptPanel`, which labels untagged agent text with the first speaker.
+The client stores `agent_id` in `agoraData` and passes it to `/api/stopAgent`. The response carries no speaker names: the transcript does not say which voice spoke, so the client labels every agent line `Agents`.
 
 Stop is best-effort from the browser perspective: `LandingPage` catches and logs stop failures. On the server, `agentService.stop` tries `session.Stop(ctx)` on the in-memory session first (mutex-protected), then falls back to `previewStopper`, which calls `Agents.Stop` with `PreviewRequestOptions(PreviewFeatureGradiumSpeakers)` and a ConvoAI token (`AgoraClient.StopAgent` is production-only and cannot stop preview agents). A 404 is treated as already stopped.
 
@@ -122,7 +121,7 @@ Stop is best-effort from the browser perspective: `LandingPage` catches and logs
 - `generateConfig` UID generation behavior.
 - `start` / `stop` validation behavior.
 
-`server/agent_test.go` covers the Gradium key error, default and overridden voices and names (blank counts as unset), invalid names, the prompt and greeting, and uses a recording HTTP client to assert the start body (`asr` ares + en-US, the managed LLM preset with no key or URL, `tts.params.speakers` in order with no `voice_id`), the preview base URL and `PreviewFeatureGradiumSpeakers` gate on start and stop, and the 404-as-stopped stop behavior. `TestDryRunStartBody` logs the full body: `go test -run TestDryRunStartBody -v .`
+`server/agent_test.go` covers the Gradium key error, default and overridden voices and names (blank counts as unset), invalid names, the prompt (against `testdata/system-prompt.txt`) and greeting, and uses a recording HTTP client to assert the start body (`asr` ares + en-US, the managed LLM preset with no key or URL, `tts.params.speakers` in order with no `voice_id`), the preview base URL and `PreviewFeatureGradiumSpeakers` gate on start and stop, and the 404-as-stopped stop behavior. `TestDryRunStartBody` logs the full body: `go test -run TestDryRunStartBody -v .`
 
 After editing `agent.go`, run `make fmt && make verify-backend`.
 

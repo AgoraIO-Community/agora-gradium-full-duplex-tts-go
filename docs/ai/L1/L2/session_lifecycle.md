@@ -18,7 +18,7 @@ LandingPage.tsx
    │     ◀── data: { app_id, token, uid, channel_name, agent_uid }
    │
    ├─▶ startAgent(channel_name, agent_uid, uid)    (POST /api/startAgent)
-   │     ◀── data: { agent_id, channel_name, status, speakers }
+   │     ◀── data: { agent_id, channel_name, status }
    │
    ├─▶ new AgoraRTM.RTM(app_id, uid)
    │     .login({ token })

@@ -55,7 +55,6 @@ func main() {
 				"agent_id":     fmt.Sprintf("fake-agent-%d", request.RTCUid),
 				"channel_name": request.ChannelName,
 				"status":       "started",
-				"speakers":     []string{"Sydney", "John"},
 			},
 			"msg": "success",
 		})

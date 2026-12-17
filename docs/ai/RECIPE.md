@@ -7,11 +7,11 @@ extension_points:
   - id: agent.pipeline
     name: cascaded session (Ares ASR, Agora-managed OpenAI LLM, Gradium TTS with two speakers)
   - id: agent.persona
-    name: speaker names, system prompt and tagged greeting
+    name: speaker names, voice-agent planning prompt and tagged greeting
   - id: api.routes
     name: Go backend routes exposed through Next rewrites
   - id: ui.conversation
-    name: pre-call, conversation, speaker-labelled transcript, metrics, and microphone UI
+    name: pre-call, conversation, transcript (agent lines labelled Agents), metrics, and microphone UI
   - id: verification.contracts
     name: API, proxy, local Go, backend and client unit-test harnesses
 invariants:
@@ -24,11 +24,11 @@ invariants:
   - id: uid.concrete-rtm
     summary: RTM login and renewal use concrete non-zero UIDs
   - id: agent.speaker-tags
-    summary: the system prompt makes the LLM tag every speaker turn as {Name}, starting with the first speaker; the greeting is tagged too
+    summary: the system prompt makes the LLM start every reply with a {Name} tag and tag every speaker turn; either speaker may open; the greeting is tagged too
   - id: agent.gradium-preview-route
     summary: two-voice Gradium uses Speakers (never VoiceID), so the SDK routes it to the preview endpoint; stop-by-ID uses PreviewRequestOptions(PreviewFeatureGradiumSpeakers)
-  - id: client.speaker-parser
-    summary: speaker-tags.ts and its test stay identical across the Go, Python and Next.js versions of this recipe
+  - id: client.agent-label
+    summary: every agent transcript line is labelled Agents and stripSpeakerTags removes any {Name} tags; speaker-tags.ts and its test stay identical across the Go, Python and Next.js versions of this recipe
   - id: audio.mute-sends-silence
     summary: muting sends silence before releasing the mic so turn detection can end the user's turn
 stable_contracts:
@@ -37,7 +37,7 @@ stable_contracts:
   - id: api.config
     summary: GET /api/get_config returns app_id, token, uid, channel_name, and agent_uid
   - id: api.lifecycle
-    summary: POST /api/startAgent starts a session and returns agent_id and speakers; POST /api/stopAgent stops it by agentId
+    summary: POST /api/startAgent starts a session and returns agent_id, channel_name and status; POST /api/stopAgent stops it by agentId
   - id: verification.make
     summary: root Make targets are the canonical setup, dev, build, test, and verification interface
 ---
@@ -46,7 +46,7 @@ stable_contracts:
 
 ## Goal
 
-Add a voice agent with two assistants to a Go application. The pipeline is cascaded: Agora's built-in ASR (Ares) transcribes the caller, an Agora-managed OpenAI model writes a reply in which each assistant's words are tagged `{Name}`, and Gradium text-to-speech speaks each part in that assistant's voice. A Go backend issues Agora tokens and starts the agent in an Agora channel through the Agora Go Agent SDK. A browser client joins the same channel over RTC, publishes the microphone, and receives transcripts, agent state and metrics over RTM. The client labels each part of an agent reply with the speaker's name.
+Add a voice agent with two assistants to a Go application. In this repo they help the caller plan and brainstorm a voice AI agent. The pipeline is cascaded: Agora's built-in ASR (Ares) transcribes the caller, an Agora-managed OpenAI model writes a reply in which each assistant's words are tagged `{Name}`, and Gradium text-to-speech speaks each part in that assistant's voice. A Go backend issues Agora tokens and starts the agent in an Agora channel through the Agora Go Agent SDK. A browser client joins the same channel over RTC, publishes the microphone, and receives transcripts, agent state and metrics over RTM. The transcript does not say which voice spoke, so the client labels every agent line Agents.
 
 This repo is a complete working example: a Gin backend plus a Next.js client. Two-voice Gradium is a preview feature; the SDK routes it to the preview endpoint automatically.
 
@@ -98,13 +98,13 @@ The client needs `AGENT_BACKEND_URL` so Next can rewrite `/api/*` to Go; `make d
 - [`client/src/services/api.ts`](../../client/src/services/api.ts): browser calls to `/api/*`.
 - [`client/src/components/LandingPage.tsx`](../../client/src/components/LandingPage.tsx): bootstrap, RTM login and token renewal.
 - [`client/src/components/ConversationComponent.tsx`](../../client/src/components/ConversationComponent.tsx): RTC join, `AgoraVoiceAI`, transcript, metrics and microphone.
-- [`client/src/lib/speaker-tags.ts`](../../client/src/lib/speaker-tags.ts): splits tagged agent text into speaker segments.
+- [`client/src/lib/speaker-tags.ts`](../../client/src/lib/speaker-tags.ts): the `Agents` label and `stripSpeakerTags`, which removes any `{Name}` tags from agent text.
 
 Flow:
 
 1. The browser calls `GET /api/get_config`. Go returns `app_id`, a token, the user `uid`, a channel name and an `agent_uid`.
 2. The browser joins RTC, logs in to RTM with the same token and user UID, subscribes to the channel, and publishes the microphone.
-3. The browser calls `POST /api/startAgent`. Go builds the agent and starts a session; the response carries `agent_id` and the speaker names.
+3. The browser calls `POST /api/startAgent`. Go builds the agent and starts a session; the response carries `agent_id`.
 4. The agent joins the channel. Transcripts, agent state, metrics and errors reach the browser over RTM.
 5. On hangup the browser calls `POST /api/stopAgent` with the `agentId`.
 
@@ -191,36 +191,49 @@ agentID, err := session.Start(ctx)
 
 ### The prompt and greeting
 
-The LLM decides who speaks by tagging. `buildSystemPrompt(first, second)` gives each assistant a persona (the first is the planner, who opens every reply and structures the goal, constraints and next step; the second is the ideas person, who builds on it with ideas or a friendly counterpoint; they talk to each other, hand the choice back to the caller, and say briefly that they have no tools or live data) and these rules:
+The LLM decides who speaks by tagging. `buildSystemPrompt(first, second)` keeps both assistants on helping the caller plan and brainstorm a voice AI agent: its purpose and users, persona and prompt, cascading pipeline or speech-to-speech, vendors and voices, latency and turn-taking, tools and data, and testing and launch. If the caller drifts, they answer in a sentence and steer back, and they do not get pulled into debates. The first is the planner, who turns what the caller wants into a goal, constraints and a next step; the second is the ideas person, who suggests concrete options, an unexpected angle or a friendly counterpoint. Either can speak first. They talk to each other, hand the choice back to the caller, and know a short summary of Agora's Conversational AI Engine. They have no tools or live data, so they point to the Agora documentation instead of inventing prices or limits. The rules:
 
-- Put the speaker's name in braces before their words, for example `{Sydney} Hi! {John} Hello.`
-- Every reply starts with the first speaker.
-- Only the two names go in braces; no other braces, markdown, lists or emoji.
-- Keep replies short and conversational, because they are spoken.
+- Start every reply with a speaker tag and put the speaker's name in braces before each turn, for example `{Sydney} Hi! {John} Hello.`
+- Only the two names go in braces; no other braces, square brackets or tags.
+- Use only full stops, commas, question marks and exclamation marks; no quotation marks, colons, semicolons, markdown, lists, emoji or symbols. Write numbers, percentages and units as words.
+- End with at most one question to the caller.
 
-The greeting is spoken through the TTS, so it is tagged as well: `{Sydney} Hi, I'm Sydney. {John} And I'm John. We're here to help you plan and brainstorm — what are you working on?`
+The greeting is spoken through the TTS, so it is tagged as well: `{Sydney} Hi, I'm Sydney. {John} And I'm John. We help you plan and brainstorm voice agents. What would you like to build?`
+
+`server/testdata/system-prompt.txt` holds the default prompt rendered with Sydney and John. The Python and Next.js versions of this recipe keep a byte-identical copy, and each repo's tests check the builder against it.
+
+### Prompting two voices
+
+The prompt follows Gradium's [full-duplex TTS guidance](https://docs.gradium.ai/guides/full-duplex-tts):
+
+- Short turns, and switch speakers often: one to three sentences, no more than about thirty-five words a turn.
+- Every line adds something; no empty agreement.
+- Plain punctuation (full stops, commas, question marks and exclamation marks), contractions, and a plain ending.
+- Numbers, percentages and units written as words.
+- No quoted example phrases in the prompt, because the model tends to repeat them.
+
+Gradium only needs each reply to start with a tag, so either speaker may open. That makes the hand-offs more fluid than always starting with the same voice.
 
 ### What the SDK does for you
 
 - `NewAresSTT()` sends `asr.vendor: ares`; the turn detection language becomes `asr.language: en-US`.
 - `NewOpenAI` with only `Model` set is Agora-managed. The SDK sends the top-level `preset: openai_gpt_4o_mini` and an `llm` block with the system message and greeting but no key, URL or model. Managed models: `gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-nano`, `gpt-5-mini`.
-- `GradiumTTSOptions.Speakers` is sent in order as `tts.params.speakers: [{name, voice_id}, ...]`. Gradium starts each reply in the first speaker's voice and switches voice at each `{Name}` tag.
+- `GradiumTTSOptions.Speakers` is sent in order as `tts.params.speakers: [{name, voice_id}, ...]`. Gradium switches voice at each `{Name}` tag; untagged text at the start of a reply is spoken in the first speaker's voice.
 - Because the resolved `tts` block is Gradium with a non-empty `speakers` list, the SDK routes the whole session lifecycle to the preview endpoint with `agentkit.PreviewFeatureGradiumSpeakers`. No headers or extra code are needed for start. Single-voice Gradium (`VoiceID`) stays on production.
 
 To see the exact request without calling Agora, run `cd server && go test -run TestDryRunStartBody -v .`
 
-### Transcripts and speaker labels
+### Transcripts and the Agents label
 
 Caller transcripts come from Ares. Agent transcripts carry the LLM text, tags included. The client uses `AgoraVoiceAI.init({ rtcEngine, rtmEngine, renderMode: TranscriptHelperMode.TEXT })` from `agora-agent-client-toolkit`, then listens for `TRANSCRIPT_UPDATED`, `AGENT_STATE_CHANGED`, `AGENT_METRICS`, `MESSAGE_ERROR` and `AGENT_ERROR`, and calls `ai.subscribeMessage(channel)`. Map caller and agent by the actual UIDs, not heuristics.
 
-For each agent message, `parseSpeakerSegments(text, speakers)` in `client/src/lib/speaker-tags.ts` returns `{ speaker, text }[]`:
+The agent transcript text does not say which voice spoke, so `QuickstartTranscriptPanel` shows each agent message as one bubble labelled `AGENT_LABEL` (`Agents`). If `{Name}` tags ever appear in the text, `stripSpeakerTags` in `client/src/lib/speaker-tags.ts` removes them, so braces never show:
 
 ```ts
-parseSpeakerSegments('{Sydney} Hi! {John} Hello.', ['Sydney', 'John'])
-// [{ speaker: 'Sydney', text: 'Hi!' }, { speaker: 'John', text: 'Hello.' }]
+stripSpeakerTags('{Sydney} Hi! {John} Hello.') // 'Hi! Hello.'
 ```
 
-Untagged text belongs to the first speaker, consecutive segments for one speaker merge, and an unfinished tag at the end of a streaming message is hidden. `QuickstartTranscriptPanel` renders one bubble per segment, labelled with the name.
+It also hides an unfinished tag at the end of a streaming message and drops stray braces.
 
 ### Stop by agent ID
 
@@ -246,7 +259,7 @@ if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
 
 1. Fetch `/api/get_config`, then create the RTC client (`mode: "rtc"`) and join with the token, channel and `uid`.
 2. Create `new AgoraRTM.RTM(appId, uid)`, `login({ token })`, and `subscribe(channel)` before starting the agent.
-3. Publish the microphone track, then call `/api/startAgent` and keep `agent_id` and `speakers`. Mute by sending silence first, then releasing the mic (see Gotchas).
+3. Publish the microphone track, then call `/api/startAgent` and keep `agent_id`. Mute by sending silence first, then releasing the mic (see Gotchas).
 4. Initialize `AgoraVoiceAI` with the RTC and RTM clients and subscribe to the channel.
 5. Renew both tokens on `token-privilege-will-expire` with separate RTC and RTM token requests.
 6. On hangup, unsubscribe from `AgoraVoiceAI`, leave the channel, and call `/api/stopAgent` with the `agentId`.
@@ -258,7 +271,7 @@ The browser calls these through Next at `/api/*`. Go serves them without the `/a
 | Endpoint | Request | Response |
 | -------- | ------- | -------- |
 | `GET /api/get_config?channel=&uid=` | Both optional. A missing channel gets a generated name; a `uid` of 0 or less gets a random UID. | `{ code, msg, data: { app_id, token, uid, channel_name, agent_uid } }` |
-| `POST /api/startAgent` | `{ channelName, rtcUid, userUid }` | `{ code, msg, data: { agent_id, channel_name, status, speakers } }` |
+| `POST /api/startAgent` | `{ channelName, rtcUid, userUid }` | `{ code, msg, data: { agent_id, channel_name, status } }` |
 | `POST /api/stopAgent` | `{ agentId }` | `{ code, msg }` |
 
 Validation errors return 400 with `{ "detail": "..." }` (empty `channelName`, `rtcUid` or `userUid` at 0 or less, empty `agentId`). If the server is missing configuration, every route returns 500 with `{ "detail": "Service not configured: ..." }` naming what is missing.
@@ -268,8 +281,8 @@ Validation errors return 400 with `{ "detail": "..." }` (empty `channelName`, `r
 | Change | Where |
 | ------ | ----- |
 | Voices | `GRADIUM_VOICE_ID_1` and `GRADIUM_VOICE_ID_2` in `server/.env`, or edit `gradiumConfigFromEnv`. |
-| Speaker names | `GRADIUM_SPEAKER_1_NAME` and `GRADIUM_SPEAKER_2_NAME`. The prompt, greeting and transcript labels follow. |
-| Personas and rules | `buildSystemPrompt` in `server/agent.go`. Keep the `{Name}` format rules. |
+| Speaker names | `GRADIUM_SPEAKER_1_NAME` and `GRADIUM_SPEAKER_2_NAME`. The prompt and greeting follow. |
+| Personas, topic and rules | `buildSystemPrompt` in `server/agent.go`. Keep the `{Name}` format rules, and update `server/testdata/system-prompt.txt`. |
 | Greeting | `buildGreeting` in `server/agent.go`. Keep it tagged. |
 | LLM | `managedLLMModel` in `server/agent.go` (another managed model), or `APIKey` + `BaseURL` for BYOK. |
 | ASR language | `asrLanguage` in `server/agent.go`. |
@@ -277,7 +290,7 @@ Validation errors return 400 with `{ "detail": "..." }` (empty `channelName`, `r
 | Request or response fields | `server/main.go`, `client/src/services/api.ts` and `client/scripts/verify-api-contracts.ts`. Change all three together. |
 | UI | `client/src/components/`, `client/src/lib/conversation.ts`, `client/src/lib/speaker-tags.ts`, `client/src/types/conversation.ts`. |
 
-Update `server/agent_test.go`, `server/main_test.go` and `client/src/lib/speaker-tags.test.ts` when you change validation, the agent options or the tag format.
+Update `server/agent_test.go`, `server/main_test.go` and `client/src/lib/speaker-tags.test.ts` when you change validation, the agent options, the prompt or the tag format.
 
 ## Verify
 
@@ -290,13 +303,14 @@ make verify-web      # doctor, client tests, API contract checks, Next build
 cd server && go vet ./... && go test -count=1 ./...
 ```
 
-These need no live credentials. For a live check, put your `GRADIUM_API_KEY` in `server/.env`, run `make dev`, open the client, allow the microphone and speak. Both assistants greet you in their own voices, the transcript shows your turns and each agent reply split into labelled Sydney and John bubbles, and ending the call stops the agent.
+These need no live credentials. For a live check, put your `GRADIUM_API_KEY` in `server/.env`, run `make dev`, open the client, allow the microphone and speak. Both assistants greet you in their own voices, the transcript shows your turns and the agent replies labelled Agents, and ending the call stops the agent.
 
 ## Gotchas
 
 - Set `Speakers`, not `VoiceID`. The SDK rejects both together, and a single `VoiceID` leaves the preview route, so the reply is spoken in one voice with the tags stripped or read out.
 - Speaker names are case-sensitive, must be unique, and must not contain braces. The names in the prompt must match the names in `Speakers` exactly.
 - If you edit the prompt, keep the tag rules. Without tags, the whole reply is spoken by the first speaker.
+- The transcript text does not say which voice spoke, so do not try to label agent lines by speaker; the client labels them all Agents.
 - Stop-by-ID must use `PreviewRequestOptions(agentkit.PreviewFeatureGradiumSpeakers)` plus a ConvoAI token. `AgoraClient.StopAgent` is production-only and cannot find a preview agent.
 - Keep `AGORA_APP_CERTIFICATE` and `GRADIUM_API_KEY` on the server. Never put them in `client/` or `NEXT_PUBLIC_*` variables.
 - Managed OpenAI accepts only the supported models and no `BaseURL` or `Vendor`. Pass `APIKey` and `BaseURL` for any other model.

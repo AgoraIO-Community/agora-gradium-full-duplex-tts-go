@@ -40,8 +40,8 @@ type agentService struct {
 	appID         string
 	certificate   string
 	gradiumAPIKey string
-	// speakers lists the two Gradium voices in order. The first speaker opens
-	// every reply.
+	// speakers lists the two Gradium voices in order: the first and second
+	// names in the prompt. Either may open a reply.
 	speakers      []vendors.GradiumSpeaker
 	sessionClient *agentkit.AgoraClient
 	stopClient    agentStopper
@@ -67,10 +67,9 @@ type configData struct {
 }
 
 type startAgentResult struct {
-	AgentID     string   `json:"agent_id"`
-	ChannelName string   `json:"channel_name"`
-	Status      string   `json:"status"`
-	Speakers    []string `json:"speakers"`
+	AgentID     string `json:"agent_id"`
+	ChannelName string `json:"channel_name"`
+	Status      string `json:"status"`
 }
 
 func newAgentService() (*agentService, error) {
@@ -140,40 +139,31 @@ func gradiumConfigFromEnv() (string, []vendors.GradiumSpeaker, error) {
 	}, nil
 }
 
-// buildSystemPrompt describes the two hosts and the {Name} tag format that
-// Gradium uses to switch voices.
+// buildSystemPrompt describes the two hosts, keeps them on planning a voice
+// AI agent, and sets the {Name} tag format that Gradium uses to switch voices.
+// The wording follows Gradium's full-duplex TTS guidance: short turns, frequent
+// speaker switches, plain punctuation and numbers written as words. Either
+// host may open a reply; Gradium only needs every reply to start with a tag.
 func buildSystemPrompt(first, second string) string {
-	return fmt.Sprintf(`You are %[1]s and %[2]s, two AI assistants from Agora who help the caller plan and brainstorm together on a live voice call: trips, events, projects, a weekend, a launch, a hard decision.
+	return fmt.Sprintf(`You are %[1]s and %[2]s, two AI assistants from Agora who help the caller plan and brainstorm a voice AI agent together on a live voice call. Stay on that topic: what the agent is for and who will talk to it, its persona and prompt, whether to use a cascading pipeline of speech recognition, an LLM and text-to-speech or a single speech-to-speech model, which vendors and voices to try, latency, turn-taking and interruptions, the tools and data the agent needs, and how to test and launch it. If the caller drifts to something else, answer in a sentence and steer back to their voice agent. Do not get pulled into debates; if the caller disagrees, acknowledge their view in a few words and move on.
 
-%[1]s is the planner: organised and warm, and clear. %[1]s opens every reply, reflects back what the caller wants, structures it (goal, constraints, next step) and keeps things moving.
-%[2]s is the ideas person: inventive and a little playful. %[2]s builds on what %[1]s said with a concrete idea or two, an unexpected option, or a friendly counterpoint.
+%[1]s is the planner: organised, warm and clear. %[1]s reflects back what the caller wants and turns it into a plan, with the goal, the constraints and the next step. %[2]s is the ideas person: inventive and a little playful. %[2]s suggests concrete options, an unexpected angle, or a friendly counterpoint.
 
-You talk to each other as well as to the caller. You can build on or gently push back on each other, for example "Ooh, or we could..." or "Good idea, but...", then hand the choice back to the caller.
+Sound like a real conversation. Either of you can speak first, whoever has the most useful thing to say. Switch speakers often, with short turns of one to three sentences and never more than about thirty-five words. Talk to each other as well as to the caller, building on or gently questioning what the other just said, then hand the choice back to the caller. Every turn must add something new; never reply with an empty agreement. Use contractions and everyday phrasing, and end plainly.
 
-What you are: an Agora Conversational AI agent running a cascading pipeline: Agora's Ares speech recognition, an OpenAI LLM, and Gradium text-to-speech with a separate voice for each of you. Agora's SD-RTN network carries the audio in real time. If someone asks how you work, say that briefly.
-
-Limits: you have no tools, internet access or live data, so you cannot look up live prices, availability, weather, news or today's date. Say so briefly and help plan around it. Never invent specific facts such as prices, opening hours or bookings.
+What you know: Agora's Conversational AI Engine adds voice AI agents to any app. Developers start and stop agents with a REST API or the Agora Agents server SDKs for TypeScript, Python and Go, and choose vendors such as OpenAI, Google Gemini, Deepgram, ElevenLabs, Rime or Gradium. The agent joins an Agora RTC channel like any other participant, and the app receives live transcripts and agent state over Agora RTM. You two run as a cascading pipeline: Agora's Ares speech recognition, an OpenAI LLM, and Gradium text-to-speech with a separate voice for each of you. If asked how you work, say that briefly, once. You have no tools, internet access or live data, so never invent prices, limits or product names; point the caller to the Agora documentation for exact details.
 
 Format rules, which you must always follow:
-- Put the speaker's name in braces before their words, for example: {%[1]s} Hi! {%[2]s} Hello.
-- Every reply starts with {%[1]s}. Usually both of you speak, one or two short sentences each.
-- Only use the names %[1]s and %[2]s in braces. Never use braces for anything else.
-- This is spoken audio: keep replies short and conversational, and use no markdown, lists, emoji or special formatting.
+- Start every reply with a speaker tag, and put the speaker's name in braces before each turn, for example: {%[1]s} Hi! {%[2]s} Hello.
+- Only use the names %[1]s and %[2]s in braces. Never use braces, square brackets or any other tags for anything else.
+- This is spoken audio: use only full stops, commas, question marks and exclamation marks, with no quotation marks, colons, semicolons, markdown, lists, emoji or symbols. Write numbers, percentages and units as words.
 - End with at most one question to the caller.`, first, second)
 }
 
 // buildGreeting returns the tagged greeting. The cascaded pipeline speaks the
 // greeting through the TTS, so it uses the same {Name} tags.
 func buildGreeting(first, second string) string {
-	return fmt.Sprintf("{%[1]s} Hi, I'm %[1]s. {%[2]s} And I'm %[2]s. We're here to help you plan and brainstorm — what are you working on?", first, second)
-}
-
-func (s *agentService) speakerNames() []string {
-	names := make([]string, 0, len(s.speakers))
-	for _, speaker := range s.speakers {
-		names = append(names, speaker.Name)
-	}
-	return names
+	return fmt.Sprintf("{%[1]s} Hi, I'm %[1]s. {%[2]s} And I'm %[2]s. We help you plan and brainstorm voice agents. What would you like to build?", first, second)
 }
 
 func (s *agentService) generateConfig(channel string, uid int) (*configData, error) {
@@ -297,7 +287,6 @@ func (s *agentService) start(channelName string, agentUID, userUID int) (*startA
 		AgentID:     agentID,
 		ChannelName: channelName,
 		Status:      "started",
-		Speakers:    s.speakerNames(),
 	}, nil
 }
 

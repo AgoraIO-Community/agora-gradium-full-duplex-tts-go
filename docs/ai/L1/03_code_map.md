@@ -38,7 +38,7 @@ client/                   # Next.js 16 web app
     lib/
       agora.ts            # DEFAULT_AGENT_UID = 123456
       conversation.ts     # Transcript normalization + visualizer mapping
-      speaker-tags.ts     # {Name} tag parser for two-voice agent transcripts (+ .test.ts)
+      speaker-tags.ts     # Agents label + {Name} tag stripper for agent transcripts (+ .test.ts)
       utils.ts            # cn() (clsx + tailwind-merge)
     services/
       api.ts              # getConfig / startAgent / stopAgent fetch helpers
@@ -61,6 +61,8 @@ server/                   # Go (Gin) backend
   main.go                 # newRouter(), CORS, env loading, route registration
   agent.go                # agentService, Gradium env, prompt/greeting, generateConfig, start, stop
   agent_test.go           # start body (ares / managed LLM / gradium speakers), preview routing, dry run
+  testdata/
+    system-prompt.txt     # Default prompt (Sydney / John); identical in the Go, Python and Next.js recipes
   main_test.go            # Go unit tests covering routes + agentService
   cmd/fake-server/
     main.go               # Fake /get_config/startAgent/stopAgent for smoke tests
@@ -78,7 +80,7 @@ server/                   # Go (Gin) backend
 | `client/src/components/LandingPage.tsx`             | Session bootstrap, RTM login, renewal handler, provider wiring.          |
 | `client/src/components/ConversationComponent.tsx`   | RTC join, `AgoraVoiceAI` init, transcript/state/metrics, mic UI.         |
 | `client/src/lib/conversation.ts`                    | `normalizeTranscript` (uid `"0"` remap), visualizer state mapping.       |
-| `client/src/lib/speaker-tags.ts`                    | `parseSpeakerSegments`: `{Name}` tags → labelled speaker segments; tested by `speaker-tags.test.ts`. |
+| `client/src/lib/speaker-tags.ts`                    | `AGENT_LABEL` and `stripSpeakerTags`: removes `{Name}` tags from agent text; tested by `speaker-tags.test.ts`. |
 | `client/scripts/verify-api-contracts.ts`            | Asserts no `app/api` route handlers + browser-side fetch shapes.         |
 | `client/scripts/verify-local-proxy.ts`              | Smoke test: fake server + Next rewrites round-trip.                      |
 | `client/scripts/verify-local-go.ts`                 | Builds `cmd/fake-server` binary, runs full local Go path.                |

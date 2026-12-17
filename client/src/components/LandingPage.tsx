@@ -114,7 +114,6 @@ export default function LandingPage() {
         appId: config.app_id,
         agentUid: config.agent_uid,
         agentId: startResult?.agentId,
-        speakers: startResult?.speakers,
       })
       setShowConversation(true)
     } catch (nextError) {

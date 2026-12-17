@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"reflect"
 	"strings"
 	"sync"
@@ -136,9 +137,6 @@ func TestNewAgentServiceOverrides(t *testing.T) {
 	if !reflect.DeepEqual(svc.speakers, want) {
 		t.Fatalf("speakers = %+v, want %+v", svc.speakers, want)
 	}
-	if got := svc.speakerNames(); !reflect.DeepEqual(got, []string{"Ivy", "Max"}) {
-		t.Fatalf("speaker names = %v", got)
-	}
 }
 
 func TestNewAgentServiceOverridesAreIndependent(t *testing.T) {
@@ -178,11 +176,13 @@ func TestNewAgentServiceRejectsInvalidSpeakerNames(t *testing.T) {
 func TestSystemPromptAndGreetingUseSpeakerTags(t *testing.T) {
 	prompt := buildSystemPrompt("Ivy", "Max")
 	for _, want := range []string{
+		"You are Ivy and Max,",
+		"plan and brainstorm a voice AI agent",
+		"Either of you can speak first",
 		"{Ivy} Hi! {Max} Hello.",
-		"Every reply starts with {Ivy}",
-		"Never use braces for anything else",
-		"keep replies short",
-		"no markdown",
+		"Start every reply with a speaker tag",
+		"Only use the names Ivy and Max in braces.",
+		"Write numbers, percentages and units as words.",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt missing %q:\n%s", want, prompt)
@@ -191,8 +191,20 @@ func TestSystemPromptAndGreetingUseSpeakerTags(t *testing.T) {
 	if strings.Contains(prompt, "Sydney") || strings.Contains(prompt, "John") {
 		t.Fatalf("prompt should use the configured names only:\n%s", prompt)
 	}
-	if got := buildGreeting("Sydney", "John"); got != "{Sydney} Hi, I'm Sydney. {John} And I'm John. We're here to help you plan and brainstorm — what are you working on?" {
+	if got := buildGreeting("Sydney", "John"); got != "{Sydney} Hi, I'm Sydney. {John} And I'm John. We help you plan and brainstorm voice agents. What would you like to build?" {
 		t.Fatalf("unexpected greeting %q", got)
+	}
+}
+
+// TestSystemPromptMatchesGolden pins the exact default prompt. The Python and
+// Next.js recipes keep a byte-identical copy of testdata/system-prompt.txt.
+func TestSystemPromptMatchesGolden(t *testing.T) {
+	want, err := os.ReadFile("testdata/system-prompt.txt")
+	if err != nil {
+		t.Fatalf("read golden prompt: %v", err)
+	}
+	if got := buildSystemPrompt("Sydney", "John"); got != string(want) {
+		t.Fatalf("prompt does not match testdata/system-prompt.txt:\n%s", got)
 	}
 }
 
@@ -222,9 +234,6 @@ func TestStartSendsTwoVoiceGradiumPipelineToPreviewEndpoint(t *testing.T) {
 	result, req := startFromEnv(t)
 	if result.AgentID != "agent-xyz" {
 		t.Fatalf("unexpected agent id %q", result.AgentID)
-	}
-	if !reflect.DeepEqual(result.Speakers, []string{"Sydney", "John"}) {
-		t.Fatalf("unexpected speakers in result: %v", result.Speakers)
 	}
 
 	// Preview route: preview base URL and the Gradium speakers gate.

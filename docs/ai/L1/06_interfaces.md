@@ -9,7 +9,7 @@
 | Path           | Method | Request                                                         | Success (200)                                                                                | Errors                                                  |
 | -------------- | ------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | `/get_config`  | GET    | Query: optional `channel`, optional `uid`                       | `{ "code": 0, "msg": "success", "data": { app_id, token, uid, channel_name, agent_uid } }`   | `400` invalid uid; `500` `service == nil`; `toHTTPError` |
-| `/startAgent`  | POST   | JSON `{ channelName, rtcUid, userUid }` (`startAgentRequest`)   | `{ "code": 0, "msg": "success", "data": { agent_id, channel_name, status, speakers } }`      | `400` invalid JSON or validation error; `500` other service errors |
+| `/startAgent`  | POST   | JSON `{ channelName, rtcUid, userUid }` (`startAgentRequest`)   | `{ "code": 0, "msg": "success", "data": { agent_id, channel_name, status } }`                | `400` invalid JSON or validation error; `500` other service errors |
 | `/stopAgent`   | POST   | JSON `{ agentId }` (`stopAgentRequest`)                          | `{ "code": 0, "msg": "success" }`                                                            | `400` invalid JSON or validation error; `500` other service errors |
 
 All routes go through `cors.New(...)` with `AllowAllOrigins: true` and methods `GET`/`POST`/`OPTIONS`.
@@ -105,16 +105,16 @@ Resolved start body (abridged; print the full one with `cd server && go test -ru
   "preset": "openai_gpt_4o_mini",
   "properties": {
     "asr": { "vendor": "ares", "language": "en-US" },
-    "llm": { "style": "openai", "greeting_message": "{Sydney} Hi, I'm Sydney. {John} And I'm John. We're here to help you plan and brainstorm — what are you working on?", "system_messages": [{ "role": "system", "content": "..." }] },
+    "llm": { "style": "openai", "greeting_message": "{Sydney} Hi, I'm Sydney. {John} And I'm John. We help you plan and brainstorm voice agents. What would you like to build?", "system_messages": [{ "role": "system", "content": "..." }] },
     "tts": { "vendor": "gradium", "params": { "api_key": "...", "speakers": [{ "name": "Sydney", "voice_id": "..." }, { "name": "John", "voice_id": "..." }] } },
     "turn_detection": { "language": "en-US" }
   }
 }
 ```
 
-## Speaker Tags (Client-Side)
+## Agent Transcript Label (Client-Side)
 
-`client/src/lib/speaker-tags.ts` exports `parseSpeakerSegments(text, speakers)` → `{ speaker, text }[]`. Text before the first tag belongs to `speakers[0]` (or `Agent` when names are unknown), consecutive segments for one speaker merge, and an unfinished trailing tag such as `{Nol` is hidden while streaming. `QuickstartTranscriptPanel` renders one labelled bubble per segment. The file and its test are identical in the Go, Python and Next.js versions of this recipe.
+The agent transcript text does not say which voice spoke, so `QuickstartTranscriptPanel` labels every agent line `AGENT_LABEL` (`Agents`). `client/src/lib/speaker-tags.ts` also exports `stripSpeakerTags(text)`, which removes any `{Name}` tags, an unfinished trailing tag such as `{Jo` while streaming, and stray braces, then collapses whitespace. The file and its test are identical in the Go, Python and Next.js versions of this recipe.
 
 ## RTM Event Shapes (Client-Side)
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 
-import { FALLBACK_SPEAKER_LABEL, parseSpeakerSegments } from '@/lib/speaker-tags'
+import { AGENT_LABEL, stripSpeakerTags } from '@/lib/speaker-tags'
 
 type TranscriptMessage = {
   turn_id?: string | number
@@ -15,8 +15,6 @@ type QuickstartTranscriptPanelProps = {
   messageList: TranscriptMessage[]
   currentInProgressMessage: TranscriptMessage | null
   agentUID: string
-  /** Two-voice speaker names, first speaker first. */
-  speakers?: string[]
 }
 
 function formatMessageTime(createdAt?: number) {
@@ -31,7 +29,6 @@ export function QuickstartTranscriptPanel({
   messageList,
   currentInProgressMessage,
   agentUID,
-  speakers = [],
 }: QuickstartTranscriptPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const messages = useMemo(
@@ -65,33 +62,22 @@ export function QuickstartTranscriptPanel({
         ) : (
           messages.map((message, index) => {
             const isAgent = String(message.uid) === agentUID
-            const text = message.text?.trim()
+            // The transcript does not say which voice spoke, so all agent lines
+            // share one label. Any {Name} tags are removed before display.
+            const text = isAgent ? stripSpeakerTags(message.text ?? '') : message.text?.trim()
             const time = formatMessageTime(message.createdAt)
             const key = `${message.turn_id ?? message.uid}-${index}`
 
             if (isAgent) {
-              // Agent text carries {Name} tags; show one labelled bubble per speaker.
-              const segments = parseSpeakerSegments(text ?? '', speakers)
-              const shown = (
-                segments.length > 0 ? segments : [{ speaker: speakers[0] || FALLBACK_SPEAKER_LABEL, text: '...' }]
-              ).map((segment, segmentIndex) => ({
-                ...segment,
-                id: `${key}-${segmentIndex}`,
-                first: segmentIndex === 0,
-              }))
               return (
-                <article key={key} className="flex flex-col items-start gap-2">
-                  {shown.map((segment) => (
-                    <div key={segment.id} className="flex max-w-full flex-col items-start">
-                      <div className="mb-1 flex items-center gap-2 px-1 text-xs font-semibold text-muted-foreground">
-                        <span>{segment.speaker}</span>
-                        {time && segment.first ? <span className="font-normal">{time}</span> : null}
-                      </div>
-                      <div className="max-w-full whitespace-pre-wrap rounded-xl border border-[#2f2f2f] bg-[#212121] px-3 py-2 text-sm leading-6 text-[#e7e7e7]">
-                        {segment.text}
-                      </div>
-                    </div>
-                  ))}
+                <article key={key} className="flex flex-col items-start">
+                  <div className="mb-1 flex items-center gap-2 px-1 text-xs font-semibold text-muted-foreground">
+                    <span>{AGENT_LABEL}</span>
+                    {time ? <span className="font-normal">{time}</span> : null}
+                  </div>
+                  <div className="max-w-full whitespace-pre-wrap rounded-xl border border-[#2f2f2f] bg-[#212121] px-3 py-2 text-sm leading-6 text-[#e7e7e7]">
+                    {text || '...'}
+                  </div>
                 </article>
               )
             }
