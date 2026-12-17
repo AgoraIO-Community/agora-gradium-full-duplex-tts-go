@@ -34,8 +34,8 @@ Error responses use `{ "detail": "..." }`, not the success envelope.
 
 | Scope                | Variable                                  |
 | -------------------- | ----------------------------------------- |
-| Go server (required) | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1`, `GRADIUM_VOICE_ID_2` |
-| Go server (optional) | `GRADIUM_SPEAKER_1_NAME` (Harper), `GRADIUM_SPEAKER_2_NAME` (Nolan), `PORT` |
+| Go server (required) | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `GRADIUM_API_KEY` |
+| Go server (optional) | `GRADIUM_VOICE_ID_1` (`jtEKaLYNn6iif5PR`), `GRADIUM_VOICE_ID_2` (`KWJiFWu2O9nMPYcR`), `GRADIUM_SPEAKER_1_NAME` (Sydney), `GRADIUM_SPEAKER_2_NAME` (John), `PORT` |
 | Next build           | `AGENT_BACKEND_URL`                       |
 | Browser              | `NEXT_PUBLIC_AGENT_UID` (optional override) |
 
@@ -105,8 +105,8 @@ Resolved start body (abridged; print the full one with `cd server && go test -ru
   "preset": "openai_gpt_4o_mini",
   "properties": {
     "asr": { "vendor": "ares", "language": "en-US" },
-    "llm": { "style": "openai", "greeting_message": "{Harper} Hi, I'm Harper. {Nolan} And I'm Nolan. What should we talk about?", "system_messages": [{ "role": "system", "content": "..." }] },
-    "tts": { "vendor": "gradium", "params": { "api_key": "...", "speakers": [{ "name": "Harper", "voice_id": "..." }, { "name": "Nolan", "voice_id": "..." }] } },
+    "llm": { "style": "openai", "greeting_message": "{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?", "system_messages": [{ "role": "system", "content": "..." }] },
+    "tts": { "vendor": "gradium", "params": { "api_key": "...", "speakers": [{ "name": "Sydney", "voice_id": "..." }, { "name": "John", "voice_id": "..." }] } },
     "turn_detection": { "language": "en-US" }
   }
 }

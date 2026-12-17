@@ -21,7 +21,7 @@ Edit `server/agent.go`:
 
 - **Prompt:** modify the `adaPrompt` constant.
 - **Greeting:** change `defaultGreeting` in `server/agent.go`.
-- **Voices:** set `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2` in `server/.env` (sent as `tts.params.speakers[].voice_id`). Rename speakers with `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME`; the prompt, greeting and client labels follow.
+- **Voices:** defaults are Sydney (`jtEKaLYNn6iif5PR`) and John (`KWJiFWu2O9nMPYcR`). Override with `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2` in `server/.env` (sent as `tts.params.speakers[].voice_id`), or change `gradiumConfigFromEnv` in `server/agent.go` to pick voices another way (per-user choice, database, UI picker). Rename speakers with `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME`; the prompt, greeting and client labels follow.
 - **Prompt:** edit `buildSystemPrompt` in `server/agent.go`. Keep the `{Name}` format rules (tag every turn, start with the first speaker, no other braces or markdown).
 - **LLM:** change `managedLLMModel` to another Agora-managed OpenAI model (`gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-nano`, `gpt-5-mini`). For any other model, pass `APIKey` and `BaseURL` (BYOK).
 - **Single voice:** replacing `Speakers` with `VoiceID` leaves the preview route; drop the `{Name}` prompt rules too.
@@ -34,7 +34,7 @@ After editing, run `make fmt` and `make verify-backend`.
 ## Deploy the Client and Backend Separately
 
 - **Client (Next.js):** build via `cd client && pnpm build`. Configure `AGENT_BACKEND_URL` on the deploy target to the public URL of your Go service. Serve with `pnpm start` or any Node hosting platform.
-- **Backend (Go):** `make build-backend` produces `server/bin/agora-gradium-two-voice-go`. Set `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1`, `GRADIUM_VOICE_ID_2`, and optionally the speaker names and `PORT` in the runtime env. Expose `PORT` to your reverse proxy / load balancer.
+- **Backend (Go):** `make build-backend` produces `server/bin/agora-gradium-two-voice-go`. Set `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `GRADIUM_API_KEY`, and optionally the voice IDs, speaker names and `PORT` in the runtime env. Expose `PORT` to your reverse proxy / load balancer.
 - The two deploys never share env vars. The browser only ever needs `/api/*` to resolve via the rewrite layer.
 
 ## Verify Locally

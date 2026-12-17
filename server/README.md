@@ -55,13 +55,13 @@ Required env vars:
 - `AGORA_APP_ID`
 - `AGORA_APP_CERTIFICATE`
 - `GRADIUM_API_KEY`
-- `GRADIUM_VOICE_ID_1`
-- `GRADIUM_VOICE_ID_2`
 
 Optional:
 
-- `GRADIUM_SPEAKER_1_NAME` (default `Harper`)
-- `GRADIUM_SPEAKER_2_NAME` (default `Nolan`)
+- `GRADIUM_VOICE_ID_1` (default `jtEKaLYNn6iif5PR`)
+- `GRADIUM_VOICE_ID_2` (default `KWJiFWu2O9nMPYcR`)
+- `GRADIUM_SPEAKER_1_NAME` (default `Sydney`)
+- `GRADIUM_SPEAKER_2_NAME` (default `John`)
 - `PORT`
 
 Example:
@@ -70,8 +70,6 @@ Example:
 AGORA_APP_ID=your_agora_app_id
 AGORA_APP_CERTIFICATE=your_agora_app_certificate
 GRADIUM_API_KEY=your_gradium_api_key
-GRADIUM_VOICE_ID_1=your_first_gradium_voice_id
-GRADIUM_VOICE_ID_2=your_second_gradium_voice_id
 PORT=8000
 ```
 
@@ -106,7 +104,9 @@ agora quickstart env write .
 
 `/get_config` returns a one-hour combined RTC + RTM token. `/startAgent` starts a cascaded agent: `vendors.NewAresSTT()` (Agora ASR, `asr.language` `en-US` from the turn detection language), `vendors.NewOpenAI` with the Agora-managed `gpt-4o-mini` (the SDK sends it as the `openai_gpt_4o_mini` preset, with no key or URL) and `vendors.NewGradiumTTS` with two `Speakers` (sent in order as `tts.params.speakers`). The SDK routes the session to the preview endpoint because the Gradium config has speakers. The response adds `speakers`, the speaker names in order. `/stopAgent` uses the live session when known, otherwise `Agents.Stop` with `PreviewRequestOptions(PreviewFeatureGradiumSpeakers)`.
 
-If `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1` or `GRADIUM_VOICE_ID_2` is missing, the server logs `configuration error: missing required Gradium settings: ...` at startup and every route returns `500` with that message.
+Empty or whitespace-only values count as unset. Voice selection lives in one function, `gradiumConfigFromEnv` in `agent.go`; change it to pick voices another way (per-user choice, database, UI picker), since the SDK just takes a `speakers` list.
+
+If `GRADIUM_API_KEY` is missing, the server logs `configuration error: missing required Gradium settings: ...` at startup and every route returns `500` with that message.
 
 To print the start request the backend would send, without calling Agora:
 

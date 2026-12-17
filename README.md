@@ -1,6 +1,6 @@
 # agora-gradium-two-voice-go
 
-A voice agent with two co-hosts, Harper and Nolan, who answer together in two different Gradium voices. It is built with the [Agora Go Agent SDK](https://github.com/AgoraIO/agora-agents-go). A Next.js voice client talks to a Go Gin backend that issues Agora tokens and starts a cascaded agent: Agora's built-in speech recognition, an Agora-managed OpenAI model and Gradium text-to-speech with two speakers. The client shows live transcripts labelled by speaker, agent state and latency metrics over RTM.
+A voice agent with two co-hosts, Sydney and John, who answer together in two different Gradium voices. It is built with the [Agora Go Agent SDK](https://github.com/AgoraIO/agora-agents-go). A Next.js voice client talks to a Go Gin backend that issues Agora tokens and starts a cascaded agent: Agora's built-in speech recognition, an Agora-managed OpenAI model and Gradium text-to-speech with two speakers. The client shows live transcripts labelled by speaker, agent state and latency metrics over RTM.
 
 Two-voice Gradium is a preview feature. The SDK routes the whole session to the preview endpoint for you, so no extra code or headers are needed.
 
@@ -29,13 +29,13 @@ agora init my-two-voice-agent --recipe agora-gradium-two-voice-go
 cd my-two-voice-agent
 ```
 
-`agora init` clones this repository and writes `server/.env` with your Agora App ID and certificate. Add the Gradium values to `server/.env`:
+`agora init` clones this repository and writes `server/.env` with your Agora App ID and certificate. Add your Gradium API key to `server/.env`:
 
 ```bash
 GRADIUM_API_KEY=your_gradium_api_key
-GRADIUM_VOICE_ID_1=your_first_gradium_voice_id
-GRADIUM_VOICE_ID_2=your_second_gradium_voice_id
 ```
+
+The two co-hosts, Sydney and John, already have default Gradium voices. See [Environment variables](#environment-variables) to override them.
 
 Then install dependencies and start both processes:
 
@@ -51,7 +51,7 @@ Open [http://localhost:3000](http://localhost:3000) and click **Start conversati
 1. `git clone https://github.com/AgoraIO-Community/agora-gradium-two-voice-go` and `cd agora-gradium-two-voice-go`
 2. `cp server/.env.example server/.env`
 3. `agora project env write server/.env` (run `agora project use <project>` first, or pass `--project <name-or-id>`), or `agora quickstart env write .`
-4. Fill in `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1` and `GRADIUM_VOICE_ID_2` in `server/.env`.
+4. Fill in `GRADIUM_API_KEY` in `server/.env`.
 
 Run `cp` first: `agora project env write` on a clone without an env file writes only the two Agora keys and no Gradium lines.
 
@@ -66,13 +66,15 @@ Set these in `server/.env` (template: [`server/.env.example`](server/.env.exampl
 | `AGORA_APP_ID` | yes | | Agora App ID. |
 | `AGORA_APP_CERTIFICATE` | yes | | Agora App Certificate. Server-side only. |
 | `GRADIUM_API_KEY` | yes | | Gradium API key. Server-side only. |
-| `GRADIUM_VOICE_ID_1` | yes | | Gradium voice ID for the first speaker. |
-| `GRADIUM_VOICE_ID_2` | yes | | Gradium voice ID for the second speaker. |
-| `GRADIUM_SPEAKER_1_NAME` | no | `Harper` | Name of the first speaker. It opens every reply. |
-| `GRADIUM_SPEAKER_2_NAME` | no | `Nolan` | Name of the second speaker. |
+| `GRADIUM_VOICE_ID_1` | no | `jtEKaLYNn6iif5PR` | Gradium voice ID for the first speaker (flagship, feminine, en-US, joyful and airy). |
+| `GRADIUM_VOICE_ID_2` | no | `KWJiFWu2O9nMPYcR` | Gradium voice ID for the second speaker (flagship, masculine, en-US, warm low radio-broadcaster). |
+| `GRADIUM_SPEAKER_1_NAME` | no | `Sydney` | Name of the first speaker. It opens every reply. |
+| `GRADIUM_SPEAKER_2_NAME` | no | `John` | Name of the second speaker. |
 | `PORT` | no | `8000` | Go backend port. |
 
-Speaker names must differ and must not contain `{` or `}`. If the key or a voice ID is missing, the server still starts, logs `configuration error: missing required Gradium settings: ...`, and every API route returns `500` with the same message.
+Voice IDs are not secrets, so the defaults are hard-coded. Empty or whitespace-only values count as unset. Speaker names must differ and must not contain `{` or `}`. If `GRADIUM_API_KEY` is missing, the server still starts, logs `configuration error: missing required Gradium settings: ...`, and every API route returns `500` with the same message.
+
+Voice selection lives in one function, `gradiumConfigFromEnv` in [`server/agent.go`](./server/agent.go). To choose voices another way (a per-user choice, a database, a UI picker), change that function. The SDK just takes a `speakers` list of names and voice IDs.
 
 The client needs `AGENT_BACKEND_URL` so Next rewrites `/api/*` to the Go backend. `make dev` sets it to `http://localhost:8000`. For client-only runs, see `client/.env.local.example`.
 
@@ -91,10 +93,10 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for the request flow and [docs/ai/RECIP
 The LLM writes the speaker's name in braces before that speaker's words:
 
 ```text
-{Harper} Good question! {Nolan} Short answer: yes.
+{Sydney} Good question! {John} Short answer: yes.
 ```
 
-Gradium switches voice at each tag and does not speak the tags. Every reply starts in the first speaker's voice, so untagged text is spoken by the first speaker. The system prompt in [`server/agent.go`](./server/agent.go) is built from the configured names. It tells the LLM to tag every turn, start with the first speaker, keep replies short and spoken, and use no other braces or markdown. The greeting is spoken through the same TTS, so it is tagged too: `{Harper} Hi, I'm Harper. {Nolan} And I'm Nolan. What should we talk about?`
+Gradium switches voice at each tag and does not speak the tags. Every reply starts in the first speaker's voice, so untagged text is spoken by the first speaker. The system prompt in [`server/agent.go`](./server/agent.go) is built from the configured names. It tells the LLM to tag every turn, start with the first speaker, keep replies short and spoken, and use no other braces or markdown. The greeting is spoken through the same TTS, so it is tagged too: `{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?`
 
 The agent transcript keeps the tags. The client splits each agent turn with `parseSpeakerSegments` in [`client/src/lib/speaker-tags.ts`](./client/src/lib/speaker-tags.ts) and shows one bubble per speaker, labelled with the name and without the braces.
 

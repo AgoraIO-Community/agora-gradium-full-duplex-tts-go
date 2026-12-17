@@ -26,7 +26,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Web API facade: Next rewrites in `client/next.config.ts`
 - Auth: Token007 generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`
 - Default agent config: cascaded pipeline — `vendors.NewAresSTT()` (Agora ASR, `en-US`), `vendors.NewOpenAI` with the Agora-managed `gpt-4o-mini` (no key, URL or vendor), and `vendors.NewGradiumTTS` with two `Speakers`; the SDK routes two-voice Gradium sessions to the preview endpoint (`agentkit.PreviewFeatureGradiumSpeakers`)
-- Requires `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1` and `GRADIUM_VOICE_ID_2` in `server/.env`; optional `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` (default Harper / Nolan)
+- Requires only `GRADIUM_API_KEY` in `server/.env`; optional `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2` (defaults `jtEKaLYNn6iif5PR` / `KWJiFWu2O9nMPYcR`) and `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` (default Sydney / John). Voice selection lives in `gradiumConfigFromEnv`
 - The system prompt and greeting are built from the speaker names and use `{Name}` tags; the client parses those tags in `client/src/lib/speaker-tags.ts`
 - SDK: `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later (`server/go.mod`; a local `replace` is used until v2.21.0 is published)
 - Stop-by-ID fallback must use `PreviewRequestOptions`; `AgoraClient.StopAgent` is production-only
@@ -131,7 +131,7 @@ make verify-backend
 
 - Do not reintroduce `client/proxy.ts`; routing should stay explicit through Next config unless the architecture intentionally changes.
 - Do not assume Zustand or a separate client-side store exists.
-- Gradium settings (`GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1`, `GRADIUM_VOICE_ID_2`) are the only third-party credentials; keep them server-side.
+- `GRADIUM_API_KEY` is the only third-party credential (voice IDs are not secrets); keep them server-side.
 - Do not set `VoiceID` together with `Speakers` on `GradiumTTSOptions`; the SDK rejects it.
 - Do not change `/api/*` ownership without updating README, architecture docs, root `AGENTS.md`, and the relevant `docs/ai/L1/` files.
 - Do not let Go backend defaults diverge from documented web expectations.

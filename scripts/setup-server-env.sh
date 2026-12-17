@@ -22,9 +22,7 @@ credentials_are_configured() {
 
   credential_is_configured "$target_file" AGORA_APP_ID your_agora_app_id &&
     credential_is_configured "$target_file" AGORA_APP_CERTIFICATE your_agora_app_certificate &&
-    credential_is_configured "$target_file" GRADIUM_API_KEY your_gradium_api_key &&
-    credential_is_configured "$target_file" GRADIUM_VOICE_ID_1 your_first_gradium_voice_id &&
-    credential_is_configured "$target_file" GRADIUM_VOICE_ID_2 your_second_gradium_voice_id
+    credential_is_configured "$target_file" GRADIUM_API_KEY your_gradium_api_key
 }
 
 uses_example_credentials() {
@@ -81,8 +79,6 @@ check_env() {
   check_credential AGORA_APP_ID your_agora_app_id || status=1
   check_credential AGORA_APP_CERTIFICATE your_agora_app_certificate || status=1
   check_credential GRADIUM_API_KEY your_gradium_api_key || status=1
-  check_credential GRADIUM_VOICE_ID_1 your_first_gradium_voice_id || status=1
-  check_credential GRADIUM_VOICE_ID_2 your_second_gradium_voice_id || status=1
   return "$status"
 }
 

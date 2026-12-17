@@ -176,7 +176,7 @@ async function main() {
     )
     assert(
       JSON.stringify((startBody.data as Record<string, unknown> | undefined)?.speakers) ===
-        JSON.stringify(['Harper', 'Nolan']),
+        JSON.stringify(['Sydney', 'John']),
       'POST /api/startAgent should return the speaker names from Go',
     )
 

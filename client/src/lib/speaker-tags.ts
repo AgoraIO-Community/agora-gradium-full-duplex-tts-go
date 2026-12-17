@@ -2,7 +2,7 @@
  * Two-voice transcript parsing.
  *
  * With Gradium two-voice TTS, the LLM writes each speaker's name in braces
- * before their words, for example `{Harper} Hi! {Nolan} Hello.` The agent
+ * before their words, for example `{Sydney} Hi! {John} Hello.` The agent
  * transcript carries that text as written, so the client splits it into one
  * segment per speaker and shows the name as a label instead of the braces.
  */

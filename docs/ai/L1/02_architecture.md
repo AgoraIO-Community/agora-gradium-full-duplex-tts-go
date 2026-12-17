@@ -74,9 +74,9 @@ If `AGENT_BACKEND_URL` is unset/empty, **no rewrites register** — the client c
 | ----- | ---------------- | ----------------- |
 | ASR   | `AresSTT` (Agora ASR) | No key. `asr.language: en-US` comes from `TurnDetectionConfig.Language`. |
 | LLM   | `OpenAI`, Agora-managed | `Model: gpt-4o-mini` only; the SDK sends the `openai_gpt_4o_mini` preset and no key, URL or vendor. System message from `buildSystemPrompt(first, second)`, tagged greeting from `buildGreeting(first, second)`. |
-| TTS   | `GradiumTTS` | `APIKey: $GRADIUM_API_KEY`, `Speakers: [{first, $GRADIUM_VOICE_ID_1}, {second, $GRADIUM_VOICE_ID_2}]`, sent in order as `tts.params.speakers`. No `VoiceID`. |
+| TTS   | `GradiumTTS` | `APIKey: $GRADIUM_API_KEY`, `Speakers: [{first, $GRADIUM_VOICE_ID_1 or default}, {second, $GRADIUM_VOICE_ID_2 or default}]`, sent in order as `tts.params.speakers`. No `VoiceID`. |
 
-Speaker names come from `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` (default Harper / Nolan). The LLM tags each speaker's words as `{Name}`, Gradium switches voice on each tag, and every reply starts with the first speaker. The SDK routes the session to the preview endpoint because the Gradium config has speakers (`agentkit.PreviewFeatureGradiumSpeakers`).
+Speaker names come from `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` (default Sydney / John). The LLM tags each speaker's words as `{Name}`, Gradium switches voice on each tag, and every reply starts with the first speaker. The SDK routes the session to the preview endpoint because the Gradium config has speakers (`agentkit.PreviewFeatureGradiumSpeakers`).
 
 Agent parameters: `DataChannel: "rtm"`, `EnableErrorMessage: true`, `EnableMetrics: true`. Advanced features: `EnableRtm: true`. Session options: `IdleTimeout: 30`, `ExpiresIn: ExpiresInHours(1)`, `EnableStringUID: false`.
 

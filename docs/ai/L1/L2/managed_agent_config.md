@@ -35,7 +35,7 @@ agent := agentkit.NewAgent(
     })).
     WithTts(vendors.NewGradiumTTS(vendors.GradiumTTSOptions{
         APIKey:   s.gradiumAPIKey, // GRADIUM_API_KEY
-        Speakers: s.speakers,      // [{Harper, GRADIUM_VOICE_ID_1}, {Nolan, GRADIUM_VOICE_ID_2}]
+        Speakers: s.speakers,      // [{Sydney, GRADIUM_VOICE_ID_1 or default}, {John, GRADIUM_VOICE_ID_2 or default}]
     }))
 ```
 
@@ -84,7 +84,7 @@ Edit `buildGreeting(first, second)`. The cascaded pipeline speaks the greeting t
 
 ### Change the speakers, voices or model
 
-Set `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2` for the voices and `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` for the names. Change `managedLLMModel` to another managed model, or pass `APIKey` and `BaseURL` for BYOK.
+Voices default to Sydney (`jtEKaLYNn6iif5PR`) and John (`KWJiFWu2O9nMPYcR`). Set `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2` to override them, or change `gradiumConfigFromEnv` to pick voices another way (per-user choice, database, UI picker) and `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` for the names. Change `managedLLMModel` to another managed model, or pass `APIKey` and `BaseURL` for BYOK.
 
 ### Session-Level Tuning
 
@@ -104,7 +104,7 @@ Set `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2` for the voices and `GRADIUM_SPEA
     "agent_id": "string",
     "channel_name": "string",
     "status": "started",
-    "speakers": ["Harper", "Nolan"]
+    "speakers": ["Sydney", "John"]
   }
 }
 ```
@@ -122,7 +122,7 @@ Stop is best-effort from the browser perspective: `LandingPage` catches and logs
 - `generateConfig` UID generation behavior.
 - `start` / `stop` validation behavior.
 
-`server/agent_test.go` covers the Gradium env errors, default and custom speaker names, invalid names, the prompt and greeting, and uses a recording HTTP client to assert the start body (`asr` ares + en-US, the managed LLM preset with no key or URL, `tts.params.speakers` in order with no `voice_id`), the preview base URL and `PreviewFeatureGradiumSpeakers` gate on start and stop, and the 404-as-stopped stop behavior. `TestDryRunStartBody` logs the full body: `go test -run TestDryRunStartBody -v .`
+`server/agent_test.go` covers the Gradium key error, default and overridden voices and names (blank counts as unset), invalid names, the prompt and greeting, and uses a recording HTTP client to assert the start body (`asr` ares + en-US, the managed LLM preset with no key or URL, `tts.params.speakers` in order with no `voice_id`), the preview base URL and `PreviewFeatureGradiumSpeakers` gate on start and stop, and the 404-as-stopped stop behavior. `TestDryRunStartBody` logs the full body: `go test -run TestDryRunStartBody -v .`
 
 After editing `agent.go`, run `make fmt && make verify-backend`.
 
@@ -130,7 +130,7 @@ After editing `agent.go`, run `make fmt && make verify-backend`.
 
 | Symptom                                              | Cause                                                                  |
 | ---------------------------------------------------- | ---------------------------------------------------------------------- |
-| `500 Service not configured: missing required Gradium settings` | Missing `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1` or `GRADIUM_VOICE_ID_2`. |
+| `500 Service not configured: missing required Gradium settings` | Missing `GRADIUM_API_KEY`. |
 | `500 Service not properly configured`                | Missing Agora env vars in `server/.env`.                               |
 | Agent joins but never speaks                         | Wrong `GRADIUM_API_KEY` or voice IDs.                                  |
 | One voice only, or names read aloud                  | The LLM dropped the `{Name}` tags; restore the prompt's format rules.  |

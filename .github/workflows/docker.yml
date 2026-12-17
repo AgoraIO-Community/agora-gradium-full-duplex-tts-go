@@ -50,8 +50,6 @@ jobs:
             -e AGORA_APP_ID=0123456789abcdef0123456789abcdef \
             -e AGORA_APP_CERTIFICATE=fedcba9876543210fedcba9876543210 \
             -e GRADIUM_API_KEY=smoke-test-key \
-            -e GRADIUM_VOICE_ID_1=smoke-test-voice-1 \
-            -e GRADIUM_VOICE_ID_2=smoke-test-voice-2 \
             "$IMAGE"
           ok=""
           for i in $(seq 1 40); do

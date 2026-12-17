@@ -33,7 +33,7 @@ invariants:
     summary: muting sends silence before releasing the mic so turn detection can end the user's turn
 stable_contracts:
   - id: env.required
-    summary: AGORA_APP_ID, AGORA_APP_CERTIFICATE, GRADIUM_API_KEY, GRADIUM_VOICE_ID_1 and GRADIUM_VOICE_ID_2 are required by the Go server; GRADIUM_SPEAKER_1_NAME, GRADIUM_SPEAKER_2_NAME and PORT are optional
+    summary: AGORA_APP_ID, AGORA_APP_CERTIFICATE, GRADIUM_API_KEY is required by the Go server; GRADIUM_VOICE_ID_1, GRADIUM_VOICE_ID_2, GRADIUM_SPEAKER_1_NAME, GRADIUM_SPEAKER_2_NAME and PORT are optional
   - id: api.config
     summary: GET /api/get_config returns app_id, token, uid, channel_name, and agent_uid
   - id: api.lifecycle
@@ -70,7 +70,7 @@ Run the example:
 ```bash
 agora init my-two-voice-agent --recipe agora-gradium-two-voice-go
 cd my-two-voice-agent
-# add GRADIUM_API_KEY, GRADIUM_VOICE_ID_1 and GRADIUM_VOICE_ID_2 to server/.env
+# add GRADIUM_API_KEY to server/.env
 make setup
 make dev
 ```
@@ -82,10 +82,10 @@ make dev
 | `AGORA_APP_ID` | yes | Agora App ID. |
 | `AGORA_APP_CERTIFICATE` | yes | Agora App Certificate. Server-side only. |
 | `GRADIUM_API_KEY` | yes | Gradium API key. Server-side only. |
-| `GRADIUM_VOICE_ID_1` | yes | Gradium voice ID for the first speaker. |
-| `GRADIUM_VOICE_ID_2` | yes | Gradium voice ID for the second speaker. |
-| `GRADIUM_SPEAKER_1_NAME` | no | First speaker's name. Defaults to `Harper`. |
-| `GRADIUM_SPEAKER_2_NAME` | no | Second speaker's name. Defaults to `Nolan`. |
+| `GRADIUM_VOICE_ID_1` | no | Gradium voice ID for the first speaker. Defaults to `jtEKaLYNn6iif5PR`. |
+| `GRADIUM_VOICE_ID_2` | no | Gradium voice ID for the second speaker. Defaults to `KWJiFWu2O9nMPYcR`. |
+| `GRADIUM_SPEAKER_1_NAME` | no | First speaker's name. Defaults to `Sydney`. |
+| `GRADIUM_SPEAKER_2_NAME` | no | Second speaker's name. Defaults to `John`. |
 | `PORT` | no | Go backend port. Defaults to `8000`. |
 
 The client needs `AGENT_BACKEND_URL` so Next can rewrite `/api/*` to Go; `make dev` sets it to `http://localhost:8000`. Open `http://localhost:3000` and start a conversation.
@@ -137,7 +137,7 @@ agoraClient := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
 
 ### Read the Gradium settings
 
-`gradiumConfigFromEnv` in [`server/agent.go`](../../server/agent.go) reads `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1` and `GRADIUM_VOICE_ID_2`, and reports every missing one in a single error: `missing required Gradium settings: GRADIUM_API_KEY, ... (set them in server/.env)`. Speaker names default to Harper and Nolan, must differ, and must not contain `{` or `}`. Validate before calling `NewGradiumTTS`, which panics on bad speakers.
+`gradiumConfigFromEnv` in [`server/agent.go`](../../server/agent.go) requires `GRADIUM_API_KEY` (`missing required Gradium settings: GRADIUM_API_KEY (set it in server/.env)`) and picks the two speakers. Voices default to Sydney (`jtEKaLYNn6iif5PR`) and John (`KWJiFWu2O9nMPYcR`); `GRADIUM_VOICE_ID_1/2` and `GRADIUM_SPEAKER_1/2_NAME` override them, and blank values count as unset. This function is the one place to swap in another source (per-user choice, database, UI picker): the SDK just takes a `speakers` list. Speaker names must differ, and must not contain `{` or `}`. Validate before calling `NewGradiumTTS`, which panics on bad speakers.
 
 ### Build and start the agent
 
@@ -171,8 +171,8 @@ agent := agentkit.NewAgent(
 	WithTts(vendors.NewGradiumTTS(vendors.GradiumTTSOptions{
 		APIKey: s.gradiumAPIKey,
 		Speakers: []vendors.GradiumSpeaker{
-			{Name: "Harper", VoiceID: voiceID1},
-			{Name: "Nolan", VoiceID: voiceID2},
+			{Name: "Sydney", VoiceID: voiceID1},
+			{Name: "John", VoiceID: voiceID2},
 		},
 	}))
 
@@ -193,12 +193,12 @@ agentID, err := session.Start(ctx)
 
 The LLM decides who speaks by tagging. `buildSystemPrompt(first, second)` gives each co-host a short persona and these rules:
 
-- Put the speaker's name in braces before their words, for example `{Harper} Hi! {Nolan} Hello.`
+- Put the speaker's name in braces before their words, for example `{Sydney} Hi! {John} Hello.`
 - Every reply starts with the first speaker.
 - Only the two names go in braces; no other braces, markdown, lists or emoji.
 - Keep replies short and conversational, because they are spoken.
 
-The greeting is spoken through the TTS, so it is tagged as well: `{Harper} Hi, I'm Harper. {Nolan} And I'm Nolan. What should we talk about?`
+The greeting is spoken through the TTS, so it is tagged as well: `{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?`
 
 ### What the SDK does for you
 
@@ -216,8 +216,8 @@ Caller transcripts come from Ares. Agent transcripts carry the LLM text, tags in
 For each agent message, `parseSpeakerSegments(text, speakers)` in `client/src/lib/speaker-tags.ts` returns `{ speaker, text }[]`:
 
 ```ts
-parseSpeakerSegments('{Harper} Hi! {Nolan} Hello.', ['Harper', 'Nolan'])
-// [{ speaker: 'Harper', text: 'Hi!' }, { speaker: 'Nolan', text: 'Hello.' }]
+parseSpeakerSegments('{Sydney} Hi! {John} Hello.', ['Sydney', 'John'])
+// [{ speaker: 'Sydney', text: 'Hi!' }, { speaker: 'John', text: 'Hello.' }]
 ```
 
 Untagged text belongs to the first speaker, consecutive segments for one speaker merge, and an unfinished tag at the end of a streaming message is hidden. `QuickstartTranscriptPanel` renders one bubble per segment, labelled with the name.
@@ -267,7 +267,7 @@ Validation errors return 400 with `{ "detail": "..." }` (empty `channelName`, `r
 
 | Change | Where |
 | ------ | ----- |
-| Voices | `GRADIUM_VOICE_ID_1` and `GRADIUM_VOICE_ID_2` in `server/.env`. |
+| Voices | `GRADIUM_VOICE_ID_1` and `GRADIUM_VOICE_ID_2` in `server/.env`, or edit `gradiumConfigFromEnv`. |
 | Speaker names | `GRADIUM_SPEAKER_1_NAME` and `GRADIUM_SPEAKER_2_NAME`. The prompt, greeting and transcript labels follow. |
 | Personas and rules | `buildSystemPrompt` in `server/agent.go`. Keep the `{Name}` format rules. |
 | Greeting | `buildGreeting` in `server/agent.go`. Keep it tagged. |
@@ -290,7 +290,7 @@ make verify-web      # doctor, client tests, API contract checks, Next build
 cd server && go vet ./... && go test -count=1 ./...
 ```
 
-These need no live credentials. For a live check, put real values in `server/.env`, run `make dev`, open the client, allow the microphone and speak. Both co-hosts greet you in their own voices, the transcript shows your turns and each agent reply split into labelled Harper and Nolan bubbles, and ending the call stops the agent.
+These need no live credentials. For a live check, put your `GRADIUM_API_KEY` in `server/.env`, run `make dev`, open the client, allow the microphone and speak. Both co-hosts greet you in their own voices, the transcript shows your turns and each agent reply split into labelled Sydney and John bubbles, and ending the call stops the agent.
 
 ## Gotchas
 

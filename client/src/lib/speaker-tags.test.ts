@@ -3,62 +3,62 @@ import { test } from 'node:test'
 
 import { FALLBACK_SPEAKER_LABEL, parseSpeakerSegments } from './speaker-tags'
 
-const SPEAKERS = ['Harper', 'Nolan']
+const SPEAKERS = ['Sydney', 'John']
 
 test('splits tagged text into one segment per speaker', () => {
-  assert.deepEqual(parseSpeakerSegments('{Harper} Hi! {Nolan} Hello.', SPEAKERS), [
-    { speaker: 'Harper', text: 'Hi!' },
-    { speaker: 'Nolan', text: 'Hello.' },
+  assert.deepEqual(parseSpeakerSegments('{Sydney} Hi! {John} Hello.', SPEAKERS), [
+    { speaker: 'Sydney', text: 'Hi!' },
+    { speaker: 'John', text: 'Hello.' },
   ])
 })
 
 test('untagged text belongs to the first speaker', () => {
   assert.deepEqual(parseSpeakerSegments('Sure, happy to help.', SPEAKERS), [
-    { speaker: 'Harper', text: 'Sure, happy to help.' },
+    { speaker: 'Sydney', text: 'Sure, happy to help.' },
   ])
-  assert.deepEqual(parseSpeakerSegments('Okay. {Nolan} Agreed.', SPEAKERS), [
-    { speaker: 'Harper', text: 'Okay.' },
-    { speaker: 'Nolan', text: 'Agreed.' },
+  assert.deepEqual(parseSpeakerSegments('Okay. {John} Agreed.', SPEAKERS), [
+    { speaker: 'Sydney', text: 'Okay.' },
+    { speaker: 'John', text: 'Agreed.' },
   ])
 })
 
 test('falls back to a generic label when no speakers are known', () => {
   assert.deepEqual(parseSpeakerSegments('Hello there.'), [{ speaker: FALLBACK_SPEAKER_LABEL, text: 'Hello there.' }])
-  assert.deepEqual(parseSpeakerSegments('{Nolan} Hi.'), [{ speaker: 'Nolan', text: 'Hi.' }])
+  assert.deepEqual(parseSpeakerSegments('{John} Hi.'), [{ speaker: 'John', text: 'Hi.' }])
 })
 
 test('works without spaces around tags and trims names', () => {
-  assert.deepEqual(parseSpeakerSegments('{ Harper }Hi!{Nolan}Hello.', SPEAKERS), [
-    { speaker: 'Harper', text: 'Hi!' },
-    { speaker: 'Nolan', text: 'Hello.' },
+  assert.deepEqual(parseSpeakerSegments('{ Sydney }Hi!{John}Hello.', SPEAKERS), [
+    { speaker: 'Sydney', text: 'Hi!' },
+    { speaker: 'John', text: 'Hello.' },
   ])
 })
 
 test('merges consecutive segments from the same speaker', () => {
-  assert.deepEqual(parseSpeakerSegments('{Harper} One. {Harper} Two. {Nolan} Three.', SPEAKERS), [
-    { speaker: 'Harper', text: 'One. Two.' },
-    { speaker: 'Nolan', text: 'Three.' },
+  assert.deepEqual(parseSpeakerSegments('{Sydney} One. {Sydney} Two. {John} Three.', SPEAKERS), [
+    { speaker: 'Sydney', text: 'One. Two.' },
+    { speaker: 'John', text: 'Three.' },
   ])
 })
 
 test('drops empty segments and empty tags', () => {
-  assert.deepEqual(parseSpeakerSegments('{Harper} {Nolan} Only me. {} still me', SPEAKERS), [
-    { speaker: 'Nolan', text: 'Only me. still me' },
+  assert.deepEqual(parseSpeakerSegments('{Sydney} {John} Only me. {} still me', SPEAKERS), [
+    { speaker: 'John', text: 'Only me. still me' },
   ])
   assert.deepEqual(parseSpeakerSegments('', SPEAKERS), [])
-  assert.deepEqual(parseSpeakerSegments('{Harper}', SPEAKERS), [])
+  assert.deepEqual(parseSpeakerSegments('{Sydney}', SPEAKERS), [])
 })
 
 test('hides an unfinished tag while the transcript is still streaming', () => {
-  assert.deepEqual(parseSpeakerSegments('{Harper} Hi there. {Nol', SPEAKERS), [
-    { speaker: 'Harper', text: 'Hi there.' },
+  assert.deepEqual(parseSpeakerSegments('{Sydney} Hi there. {Nol', SPEAKERS), [
+    { speaker: 'Sydney', text: 'Hi there.' },
   ])
 })
 
 test('strips stray braces and collapses whitespace', () => {
-  assert.deepEqual(parseSpeakerSegments('{Harper}  Hi }  there\n{Nolan} ok {', SPEAKERS), [
-    { speaker: 'Harper', text: 'Hi there' },
-    { speaker: 'Nolan', text: 'ok' },
+  assert.deepEqual(parseSpeakerSegments('{Sydney}  Hi }  there\n{John} ok {', SPEAKERS), [
+    { speaker: 'Sydney', text: 'Hi there' },
+    { speaker: 'John', text: 'ok' },
   ])
 })
 

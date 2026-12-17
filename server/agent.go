@@ -24,8 +24,13 @@ const (
 	// OpenAI credentials, so the recipe sends no OpenAI key, URL or vendor.
 	managedLLMModel = "gpt-4o-mini"
 
-	defaultSpeaker1Name = "Harper"
-	defaultSpeaker2Name = "Nolan"
+	// Default co-hosts. Voice IDs are public identifiers, not secrets, so they
+	// are hard-coded here and can be overridden with GRADIUM_VOICE_ID_1/2 and
+	// GRADIUM_SPEAKER_1_NAME/2_NAME.
+	defaultSpeaker1Name  = "Sydney"
+	defaultSpeaker1Voice = "jtEKaLYNn6iif5PR" // flagship, feminine, en-US, joyful and airy
+	defaultSpeaker2Name  = "John"
+	defaultSpeaker2Voice = "KWJiFWu2O9nMPYcR" // flagship, masculine, en-US, warm low radio-broadcaster
 )
 
 // asrLanguage is the language Agora's built-in ASR (Ares) listens for.
@@ -97,29 +102,26 @@ func newAgentService() (*agentService, error) {
 	}, nil
 }
 
-// gradiumConfigFromEnv reads the Gradium key and the two speakers. Names
-// default to Harper and Nolan.
+// gradiumConfigFromEnv reads the Gradium key and picks the two speakers.
+//
+// This function is the one place that decides which voices the agent uses.
+// To pick voices another way (a per-user choice, a database lookup, a UI
+// picker), replace the speaker selection below: the SDK just takes a list of
+// speakers, each with a name and a Gradium voice ID.
+//
+// Only GRADIUM_API_KEY is required. Empty or whitespace-only values count as
+// unset, so a blank line in .env falls back to the default.
 func gradiumConfigFromEnv() (string, []vendors.GradiumSpeaker, error) {
 	apiKey := strings.TrimSpace(os.Getenv("GRADIUM_API_KEY"))
-	voice1 := strings.TrimSpace(os.Getenv("GRADIUM_VOICE_ID_1"))
-	voice2 := strings.TrimSpace(os.Getenv("GRADIUM_VOICE_ID_2"))
-
-	var missing []string
-	for _, v := range []struct{ name, value string }{
-		{"GRADIUM_API_KEY", apiKey},
-		{"GRADIUM_VOICE_ID_1", voice1},
-		{"GRADIUM_VOICE_ID_2", voice2},
-	} {
-		if v.value == "" {
-			missing = append(missing, v.name)
-		}
-	}
-	if len(missing) > 0 {
-		return "", nil, fmt.Errorf("missing required Gradium settings: %s (set them in server/.env)", strings.Join(missing, ", "))
+	if apiKey == "" {
+		return "", nil, fmt.Errorf("missing required Gradium settings: GRADIUM_API_KEY (set it in server/.env)")
 	}
 
-	name1 := firstNonEmpty(strings.TrimSpace(os.Getenv("GRADIUM_SPEAKER_1_NAME")), defaultSpeaker1Name)
-	name2 := firstNonEmpty(strings.TrimSpace(os.Getenv("GRADIUM_SPEAKER_2_NAME")), defaultSpeaker2Name)
+	envOr := func(key, fallback string) string {
+		return firstNonEmpty(strings.TrimSpace(os.Getenv(key)), fallback)
+	}
+	name1 := envOr("GRADIUM_SPEAKER_1_NAME", defaultSpeaker1Name)
+	name2 := envOr("GRADIUM_SPEAKER_2_NAME", defaultSpeaker2Name)
 	for _, n := range []struct{ env, value string }{
 		{"GRADIUM_SPEAKER_1_NAME", name1},
 		{"GRADIUM_SPEAKER_2_NAME", name2},
@@ -133,8 +135,8 @@ func gradiumConfigFromEnv() (string, []vendors.GradiumSpeaker, error) {
 	}
 
 	return apiKey, []vendors.GradiumSpeaker{
-		{Name: name1, VoiceID: voice1},
-		{Name: name2, VoiceID: voice2},
+		{Name: name1, VoiceID: envOr("GRADIUM_VOICE_ID_1", defaultSpeaker1Voice)},
+		{Name: name2, VoiceID: envOr("GRADIUM_VOICE_ID_2", defaultSpeaker2Voice)},
 	}, nil
 }
 

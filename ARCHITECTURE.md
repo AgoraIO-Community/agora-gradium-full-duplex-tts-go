@@ -57,7 +57,7 @@ The frontend always calls `/api/*`. `client/next.config.ts` rewrites those paths
 
 ## Authentication
 
-The Go backend uses app credentials mode with the official Agora Agent Server SDK for Go. Combined RTC + RTM tokens are generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`, and REST auth is handled by the SDK. Gradium settings (`GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1`, `GRADIUM_VOICE_ID_2`) are read by the Go backend only and sent in the `tts` block. ASR and LLM are Agora-managed, so no other vendor keys exist. The SDK (`agora-agents-go/v2` v2.21.0 or later) routes two-voice Gradium sessions to the preview endpoint automatically.
+The Go backend uses app credentials mode with the official Agora Agent Server SDK for Go. Combined RTC + RTM tokens are generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`, and REST auth is handled by the SDK. `GRADIUM_API_KEY` is read by the Go backend only and sent in the `tts` block, with the two speakers (default voices, overridable with `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2`). ASR and LLM are Agora-managed, so no other vendor keys exist. The SDK (`agora-agents-go/v2` v2.21.0 or later) routes two-voice Gradium sessions to the preview endpoint automatically.
 
 ## References
 

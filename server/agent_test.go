@@ -77,65 +77,81 @@ func setAgoraEnv(t *testing.T) {
 func setGradiumEnv(t *testing.T) {
 	t.Helper()
 	t.Setenv("GRADIUM_API_KEY", "gradium-key")
-	t.Setenv("GRADIUM_VOICE_ID_1", "voice-one")
-	t.Setenv("GRADIUM_VOICE_ID_2", "voice-two")
+	t.Setenv("GRADIUM_VOICE_ID_1", "")
+	t.Setenv("GRADIUM_VOICE_ID_2", "")
 	t.Setenv("GRADIUM_SPEAKER_1_NAME", "")
 	t.Setenv("GRADIUM_SPEAKER_2_NAME", "")
 }
 
-func TestNewAgentServiceRequiresGradiumEnv(t *testing.T) {
-	for _, missing := range []string{"GRADIUM_API_KEY", "GRADIUM_VOICE_ID_1", "GRADIUM_VOICE_ID_2"} {
-		t.Run(missing, func(t *testing.T) {
-			setAgoraEnv(t)
-			setGradiumEnv(t)
-			t.Setenv(missing, "  ")
-			_, err := newAgentService()
-			if err == nil || !strings.Contains(err.Error(), missing) {
-				t.Fatalf("expected error naming %s, got %v", missing, err)
-			}
-		})
-	}
-
-	t.Run("all missing", func(t *testing.T) {
+func TestNewAgentServiceRequiresGradiumAPIKey(t *testing.T) {
+	for _, value := range []string{"", "  "} {
 		setAgoraEnv(t)
-		for _, k := range []string{"GRADIUM_API_KEY", "GRADIUM_VOICE_ID_1", "GRADIUM_VOICE_ID_2"} {
-			t.Setenv(k, "")
-		}
+		setGradiumEnv(t)
+		t.Setenv("GRADIUM_API_KEY", value)
 		_, err := newAgentService()
-		want := "missing required Gradium settings: GRADIUM_API_KEY, GRADIUM_VOICE_ID_1, GRADIUM_VOICE_ID_2"
+		want := "missing required Gradium settings: GRADIUM_API_KEY"
 		if err == nil || !strings.Contains(err.Error(), want) {
-			t.Fatalf("expected %q, got %v", want, err)
+			t.Fatalf("api key %q: expected %q, got %v", value, want, err)
 		}
-	})
-}
-
-func TestNewAgentServiceDefaultSpeakerNames(t *testing.T) {
-	setAgoraEnv(t)
-	setGradiumEnv(t)
-	svc, err := newAgentService()
-	if err != nil {
-		t.Fatalf("newAgentService: %v", err)
-	}
-	if svc.gradiumAPIKey != "gradium-key" {
-		t.Fatalf("api key not captured: %q", svc.gradiumAPIKey)
-	}
-	want := []vendors.GradiumSpeaker{{Name: "Harper", VoiceID: "voice-one"}, {Name: "Nolan", VoiceID: "voice-two"}}
-	if !reflect.DeepEqual(svc.speakers, want) {
-		t.Fatalf("speakers = %+v, want %+v", svc.speakers, want)
 	}
 }
 
-func TestNewAgentServiceCustomSpeakerNames(t *testing.T) {
+func TestNewAgentServiceDefaultSpeakers(t *testing.T) {
+	want := []vendors.GradiumSpeaker{
+		{Name: "Sydney", VoiceID: "jtEKaLYNn6iif5PR"},
+		{Name: "John", VoiceID: "KWJiFWu2O9nMPYcR"},
+	}
+	// Unset, empty and whitespace-only values all fall back to the defaults.
+	for _, blank := range []string{"", "   "} {
+		setAgoraEnv(t)
+		setGradiumEnv(t)
+		for _, k := range []string{"GRADIUM_VOICE_ID_1", "GRADIUM_VOICE_ID_2", "GRADIUM_SPEAKER_1_NAME", "GRADIUM_SPEAKER_2_NAME"} {
+			t.Setenv(k, blank)
+		}
+		svc, err := newAgentService()
+		if err != nil {
+			t.Fatalf("newAgentService: %v", err)
+		}
+		if svc.gradiumAPIKey != "gradium-key" {
+			t.Fatalf("api key not captured: %q", svc.gradiumAPIKey)
+		}
+		if !reflect.DeepEqual(svc.speakers, want) {
+			t.Fatalf("blank %q: speakers = %+v, want %+v", blank, svc.speakers, want)
+		}
+	}
+}
+
+func TestNewAgentServiceOverrides(t *testing.T) {
 	setAgoraEnv(t)
 	setGradiumEnv(t)
+	t.Setenv("GRADIUM_VOICE_ID_1", " voice-one ")
+	t.Setenv("GRADIUM_VOICE_ID_2", "voice-two")
 	t.Setenv("GRADIUM_SPEAKER_1_NAME", " Ivy ")
 	t.Setenv("GRADIUM_SPEAKER_2_NAME", "Max")
 	svc, err := newAgentService()
 	if err != nil {
 		t.Fatalf("newAgentService: %v", err)
 	}
+	want := []vendors.GradiumSpeaker{{Name: "Ivy", VoiceID: "voice-one"}, {Name: "Max", VoiceID: "voice-two"}}
+	if !reflect.DeepEqual(svc.speakers, want) {
+		t.Fatalf("speakers = %+v, want %+v", svc.speakers, want)
+	}
 	if got := svc.speakerNames(); !reflect.DeepEqual(got, []string{"Ivy", "Max"}) {
 		t.Fatalf("speaker names = %v", got)
+	}
+}
+
+func TestNewAgentServiceOverridesAreIndependent(t *testing.T) {
+	setAgoraEnv(t)
+	setGradiumEnv(t)
+	t.Setenv("GRADIUM_VOICE_ID_2", "voice-two")
+	svc, err := newAgentService()
+	if err != nil {
+		t.Fatalf("newAgentService: %v", err)
+	}
+	want := []vendors.GradiumSpeaker{{Name: "Sydney", VoiceID: "jtEKaLYNn6iif5PR"}, {Name: "John", VoiceID: "voice-two"}}
+	if !reflect.DeepEqual(svc.speakers, want) {
+		t.Fatalf("speakers = %+v, want %+v", svc.speakers, want)
 	}
 }
 
@@ -143,7 +159,7 @@ func TestNewAgentServiceRejectsInvalidSpeakerNames(t *testing.T) {
 	cases := []struct{ name, first, second, want string }{
 		{"braces", "{Ivy}", "Max", "GRADIUM_SPEAKER_1_NAME"},
 		{"duplicate", "Max", "Max", "must differ"},
-		{"duplicate default", "", "Harper", "must differ"},
+		{"duplicate default", "", "Sydney", "must differ"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -172,10 +188,10 @@ func TestSystemPromptAndGreetingUseSpeakerTags(t *testing.T) {
 			t.Fatalf("prompt missing %q:\n%s", want, prompt)
 		}
 	}
-	if strings.Contains(prompt, "Harper") || strings.Contains(prompt, "Nolan") {
+	if strings.Contains(prompt, "Sydney") || strings.Contains(prompt, "John") {
 		t.Fatalf("prompt should use the configured names only:\n%s", prompt)
 	}
-	if got := buildGreeting("Harper", "Nolan"); got != "{Harper} Hi, I'm Harper. {Nolan} And I'm Nolan. What should we talk about?" {
+	if got := buildGreeting("Sydney", "John"); got != "{Sydney} Hi, I'm Sydney. {John} And I'm John. What should we talk about?" {
 		t.Fatalf("unexpected greeting %q", got)
 	}
 }
@@ -207,7 +223,7 @@ func TestStartSendsTwoVoiceGradiumPipelineToPreviewEndpoint(t *testing.T) {
 	if result.AgentID != "agent-xyz" {
 		t.Fatalf("unexpected agent id %q", result.AgentID)
 	}
-	if !reflect.DeepEqual(result.Speakers, []string{"Harper", "Nolan"}) {
+	if !reflect.DeepEqual(result.Speakers, []string{"Sydney", "John"}) {
 		t.Fatalf("unexpected speakers in result: %v", result.Speakers)
 	}
 
@@ -247,7 +263,7 @@ func TestStartSendsTwoVoiceGradiumPipelineToPreviewEndpoint(t *testing.T) {
 			t.Fatalf("managed llm must not send %s: %v", k, llm)
 		}
 	}
-	if llm["greeting_message"] != buildGreeting("Harper", "Nolan") {
+	if llm["greeting_message"] != buildGreeting("Sydney", "John") {
 		t.Fatalf("unexpected greeting: %v", llm["greeting_message"])
 	}
 	msgs, _ := llm["system_messages"].([]interface{})
@@ -255,7 +271,7 @@ func TestStartSendsTwoVoiceGradiumPipelineToPreviewEndpoint(t *testing.T) {
 		t.Fatalf("expected one system message, got %v", llm["system_messages"])
 	}
 	msg, _ := msgs[0].(map[string]interface{})
-	if msg["role"] != "system" || msg["content"] != buildSystemPrompt("Harper", "Nolan") {
+	if msg["role"] != "system" || msg["content"] != buildSystemPrompt("Sydney", "John") {
 		t.Fatalf("unexpected system message: %v", msg)
 	}
 
@@ -271,7 +287,7 @@ func TestStartSendsTwoVoiceGradiumPipelineToPreviewEndpoint(t *testing.T) {
 	if _, ok := params["voice_id"]; ok {
 		t.Fatalf("two-voice tts must not send voice_id: %v", params)
 	}
-	wantSpeakers := `[{"name":"Harper","voice_id":"voice-one"},{"name":"Nolan","voice_id":"voice-two"}]`
+	wantSpeakers := `[{"name":"Sydney","voice_id":"jtEKaLYNn6iif5PR"},{"name":"John","voice_id":"KWJiFWu2O9nMPYcR"}]`
 	if got := string(mustJSON(t, params["speakers"])); got != wantSpeakers {
 		t.Fatalf("speakers = %s, want %s", got, wantSpeakers)
 	}

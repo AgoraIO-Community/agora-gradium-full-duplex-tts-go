@@ -139,7 +139,7 @@ async function verifyApiClientRequests() {
           agent_id: 'mock-agent-id',
           channel_name: 'test-channel',
           status: 'started',
-          speakers: ['Harper', 'Nolan'],
+          speakers: ['Sydney', 'John'],
         },
         msg: 'success',
       })
@@ -162,7 +162,7 @@ async function verifyApiClientRequests() {
     const { agentId, speakers } = await startAgent('test-channel', 9999, 1234)
     assert(agentId === 'mock-agent-id', 'POST /api/startAgent should return the agent id')
     assert(
-      JSON.stringify(speakers) === JSON.stringify(['Harper', 'Nolan']),
+      JSON.stringify(speakers) === JSON.stringify(['Sydney', 'John']),
       'POST /api/startAgent should return the speaker names',
     )
 

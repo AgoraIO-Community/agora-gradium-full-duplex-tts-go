@@ -27,7 +27,7 @@ cd server && go mod tidy
 1. `git clone https://github.com/AgoraIO-Community/agora-gradium-two-voice-go` and `cd agora-gradium-two-voice-go`
 2. `cp server/.env.example server/.env`
 3. `agora project env write server/.env` (run `agora project use <project>` first, or pass `--project <name-or-id>`), or `agora quickstart env write .`
-4. Fill in `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID_1` and `GRADIUM_VOICE_ID_2` in `server/.env`.
+4. Fill in `GRADIUM_API_KEY` in `server/.env`.
 
 Run `cp` first: `agora project env write` on a clone without an env file writes only the two Agora keys and no Gradium lines.
 
@@ -39,11 +39,11 @@ Run `cp` first: `agora project env write` on a clone without an env file writes 
 AGORA_APP_ID=your_agora_app_id
 AGORA_APP_CERTIFICATE=your_agora_app_certificate
 GRADIUM_API_KEY=your_gradium_api_key
-GRADIUM_VOICE_ID_1=your_first_gradium_voice_id
-GRADIUM_VOICE_ID_2=your_second_gradium_voice_id
 PORT=8000
-# GRADIUM_SPEAKER_1_NAME=Harper
-# GRADIUM_SPEAKER_2_NAME=Nolan
+# GRADIUM_VOICE_ID_1=jtEKaLYNn6iif5PR
+# GRADIUM_SPEAKER_1_NAME=Sydney
+# GRADIUM_VOICE_ID_2=KWJiFWu2O9nMPYcR
+# GRADIUM_SPEAKER_2_NAME=John
 ```
 
 | Variable                 | Process     | Required | Notes                                                                 |
@@ -51,10 +51,10 @@ PORT=8000
 | `AGORA_APP_ID`           | Go (server) | Yes      | Loaded in `newAgentService`.                                          |
 | `AGORA_APP_CERTIFICATE`  | Go (server) | Yes      | Loaded in `newAgentService`; never exposed to the browser.            |
 | `GRADIUM_API_KEY`        | Go (server) | Yes      | `tts.params.api_key`; add by hand (the Agora CLI does not write it).  |
-| `GRADIUM_VOICE_ID_1`     | Go (server) | Yes      | First speaker's `voice_id` in `tts.params.speakers`.                  |
-| `GRADIUM_VOICE_ID_2`     | Go (server) | Yes      | Second speaker's `voice_id`.                                          |
-| `GRADIUM_SPEAKER_1_NAME` | Go (server) | No       | Default `Harper`. Opens every reply. No `{` or `}`.                   |
-| `GRADIUM_SPEAKER_2_NAME` | Go (server) | No       | Default `Nolan`. Must differ from speaker 1.                          |
+| `GRADIUM_VOICE_ID_1`     | Go (server) | No       | Default `jtEKaLYNn6iif5PR`. First speaker's `voice_id` in `tts.params.speakers`. |
+| `GRADIUM_VOICE_ID_2`     | Go (server) | No       | Default `KWJiFWu2O9nMPYcR`. Second speaker's `voice_id`.              |
+| `GRADIUM_SPEAKER_1_NAME` | Go (server) | No       | Default `Sydney`. Opens every reply. No `{` or `}`.                   |
+| `GRADIUM_SPEAKER_2_NAME` | Go (server) | No       | Default `John`. Must differ from speaker 1.                          |
 | `PORT`                   | Go (server) | No       | Default `8000` (`main.go`).                                            |
 | `AGENT_BACKEND_URL`      | Next build  | Yes for rewrites | Empty/missing means no `/api/*` rewrites are registered.       |
 | `NEXT_PUBLIC_AGENT_UID`  | Browser     | No       | Optional override read in `ConversationComponent.tsx`.                |

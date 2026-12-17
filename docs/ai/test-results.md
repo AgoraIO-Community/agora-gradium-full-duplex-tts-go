@@ -22,7 +22,7 @@ Verification record, 2026-12-17.
 
 ## Startup without Gradium settings
 
-Started the backend with Agora values and no Gradium env. It logged `configuration error: missing required Gradium settings: GRADIUM_API_KEY, GRADIUM_VOICE_ID_1, GRADIUM_VOICE_ID_2 (set them in server/.env)` and `GET /get_config` returned `500` with the same message.
+Started the backend with Agora values and no Gradium env. It logged `configuration error: missing required Gradium settings: GRADIUM_API_KEY (set it in server/.env)` and `GET /get_config` returned `500` with the same message.
 
 ## Live session
 
