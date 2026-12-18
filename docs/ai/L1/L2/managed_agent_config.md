@@ -42,7 +42,7 @@ agent := agentkit.NewAgent(
 - **ASR:** `AresSTT` is Agora's built-in ASR and needs no key. The language comes from `TurnDetectionConfig.Language` and is sent as `asr.language`.
 - **LLM:** `NewOpenAI` with only `Model` set runs in Agora-managed mode. The supported managed models are `gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-nano` and `gpt-5-mini`; the SDK panics if `BaseURL` or `Vendor` is set without `APIKey`. On the wire the SDK sends the top-level `preset: openai_gpt_4o_mini` and an `llm` block with no key, URL or model.
 - **TTS:** `GradiumTTSOptions.Speakers` is sent in order as `tts.params.speakers`. Untagged text at the start of a reply is spoken by the first speaker; a `{Name}` tag in the LLM output switches voice until the next tag. The prompt asks for a tag at the start of every reply, so either speaker may open. `NewGradiumTTS` panics on empty, blank, duplicate or brace-containing names, and on `VoiceID` set together with `Speakers`; `gradiumConfigFromEnv` checks the names first so misconfiguration is an error, not a panic.
-- **Preview routing:** on `Start`, the SDK sees `tts.vendor: gradium` with a non-empty `speakers` list and binds the session to the preview endpoint with `agentkit.PreviewFeatureGradiumSpeakers`. Single-voice Gradium stays on production. `server/go.mod` requires v2.21.0, the first SDK release with this; a local `replace` stands in until it is published.
+- **Preview routing:** on `Start`, the SDK sees `tts.vendor: gradium` with a non-empty `speakers` list and binds the session to the preview endpoint with `agentkit.PreviewFeatureGradiumSpeakers`. Single-voice Gradium stays on production. `server/go.mod` requires v2.21.0, the first SDK release with this.
 
 ## Session Options
 

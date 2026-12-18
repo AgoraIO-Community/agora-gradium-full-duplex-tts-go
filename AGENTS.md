@@ -29,7 +29,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Requires only `GRADIUM_API_KEY` in `server/.env`; optional `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2` (defaults `jtEKaLYNn6iif5PR` / `KWJiFWu2O9nMPYcR`) and `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` (default Sydney / John). Voice selection lives in `gradiumConfigFromEnv`
 - The system prompt keeps the two hosts on helping the caller plan and brainstorm a voice AI agent. It and the greeting are built from the speaker names and use `{Name}` tags; every reply starts with a tag, and either host may open. The prompt follows Gradium's full-duplex TTS guidance (https://docs.gradium.ai/guides/full-duplex-tts): short turns, frequent switches, each line adds something, plain punctuation, numbers as words
 - The transcript does not say which voice spoke, so the client labels every agent line `Agents` and `stripSpeakerTags` in `client/src/lib/speaker-tags.ts` removes any `{Name}` tags
-- SDK: `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later (`server/go.mod`; a local `replace` is used until v2.21.0 is published)
+- SDK: `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later (`server/go.mod`)
 - Stop-by-ID fallback must use `PreviewRequestOptions`; `AgoraClient.StopAgent` is production-only
 
 ## Supported Modes

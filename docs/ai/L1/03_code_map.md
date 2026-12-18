@@ -56,7 +56,7 @@ client/                   # Next.js 16 web app
   docs/                   # Workflow + review + project state templates
 
 server/                   # Go (Gin) backend
-  go.mod                  # module agora-gradium-two-voice-go/server, go 1.23.0 (+ local SDK replace until v2.21.0)
+  go.mod                  # module agora-gradium-two-voice-go/server, go 1.23.0, agora-agents-go/v2 v2.21.0
   go.sum
   main.go                 # newRouter(), CORS, env loading, route registration
   agent.go                # agentService, Gradium env, prompt/greeting, generateConfig, start, stop

@@ -9,7 +9,7 @@
 - **pnpm** 10.23.0 (enforced by the workspaces config; the root `package.json` is a pnpm workspace).
 - Agora project with App ID + App Certificate and Conversational AI enabled.
 - A Gradium API key and two Gradium voice IDs. Two-voice Gradium is a preview feature; the SDK routes it automatically.
-- `github.com/AgoraIO/agora-agents-go/v2` v2.21.0+ (first release with `GradiumTTSOptions.Speakers`). Until it is published, `server/go.mod` ends with a `replace` to a local SDK checkout; delete that line and run `go mod tidy` to use the release.
+- `github.com/AgoraIO/agora-agents-go/v2` v2.21.0+ (first release with `GradiumTTSOptions.Speakers`). `server/go.mod` requires it, and `make setup` downloads it.
 
 ## Install
 

@@ -116,7 +116,7 @@ go test -run TestDryRunStartBody -v .
 
 ### SDK version
 
-`go.mod` requires `github.com/AgoraIO/agora-agents-go/v2` v2.21.0, the first release with `GradiumTTSOptions.Speakers`. Until v2.21.0 is published, a `replace` directive at the end of `go.mod` points at a local SDK checkout. To use the release, delete the `replace` line and run `go mod tidy`.
+`go.mod` requires `github.com/AgoraIO/agora-agents-go/v2` v2.21.0, the first release with `GradiumTTSOptions.Speakers`. `go mod download` (or `make setup`) fetches it.
 
 Manual checks:
 

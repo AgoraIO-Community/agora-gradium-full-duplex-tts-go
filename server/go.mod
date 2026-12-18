@@ -44,7 +44,3 @@ require (
 	golang.org/x/tools v0.34.0 // indirect
 	google.golang.org/protobuf v1.36.9 // indirect
 )
-
-// Local SDK link until agora-agents-go v2.21.0 is published. To switch to the
-// release, delete this replace directive and run `go mod tidy`.
-replace github.com/AgoraIO/agora-agents-go/v2 => ../../../../SDK_workspace/previews/gradium/agora-agents-go

@@ -1,6 +1,4 @@
 # Build stage
-# The build context holds only server/, so the local SDK replace in
-# server/go.mod must be removed (SDK v2.21.0 published) before building.
 FROM golang:1.23-bookworm AS build
 
 WORKDIR /src
