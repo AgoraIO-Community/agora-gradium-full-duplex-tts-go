@@ -1,8 +1,8 @@
 ---
 recipe_version: 0.1.0
 recipe_status: experimental
-recipe_slug: agora-gradium-two-voice-go
-recipe_name: Agora Gradium Two-Voice Agent (Go)
+recipe_slug: agora-gradium-full-duplex-tts-go
+recipe_name: Agora Gradium Full-Duplex TTS Agent (Go)
 extension_points:
   - id: agent.pipeline
     name: cascaded session (Ares ASR, Agora-managed OpenAI LLM, Gradium TTS with two speakers)
@@ -26,7 +26,7 @@ invariants:
   - id: agent.speaker-tags
     summary: the system prompt makes the LLM start every reply with a {Name} tag and tag every speaker turn; either speaker may open; the greeting is tagged too
   - id: agent.gradium-preview-route
-    summary: two-voice Gradium uses Speakers (never VoiceID), so the SDK routes it to the preview endpoint; stop-by-ID uses PreviewRequestOptions(PreviewFeatureGradiumSpeakers)
+    summary: Gradium Full-Duplex TTS uses Speakers (never VoiceID), so the SDK routes it to the preview endpoint; stop-by-ID uses PreviewRequestOptions(PreviewFeatureGradiumSpeakers)
   - id: client.agent-label
     summary: every agent transcript line is labelled Agents and stripSpeakerTags removes any {Name} tags; speaker-tags.ts and its test stay identical across the Go, Python and Next.js versions of this recipe
   - id: audio.mute-sends-silence
@@ -42,13 +42,13 @@ stable_contracts:
     summary: root Make targets are the canonical setup, dev, build, test, and verification interface
 ---
 
-# Build a two-voice Gradium agent with Agora (Go)
+# Build a Gradium Full-Duplex TTS agent with Agora (Go)
 
 ## Goal
 
 Add a voice agent with two assistants to a Go application. In this repo they help the caller plan and brainstorm a voice AI agent. The pipeline is cascaded: Agora's built-in ASR (Ares) transcribes the caller, an Agora-managed OpenAI model writes a reply in which each assistant's words are tagged `{Name}`, and Gradium text-to-speech speaks each part in that assistant's voice. A Go backend issues Agora tokens and starts the agent in an Agora channel through the Agora Go Agent SDK. A browser client joins the same channel over RTC, publishes the microphone, and receives transcripts, agent state and metrics over RTM. The transcript does not say which voice spoke, so the client labels every agent line Agents.
 
-This repo is a complete working example: a Gin backend plus a Next.js client. Two-voice Gradium is a preview feature; the SDK routes it to the preview endpoint automatically.
+This repo is a complete working example: a Gin backend plus a Next.js client. Gradium Full-Duplex TTS is a preview feature; the SDK routes it to the preview endpoint automatically.
 
 ## Stack and prerequisites
 
@@ -68,14 +68,14 @@ This repo is a complete working example: a Gin backend plus a Next.js client. Tw
 Run the example:
 
 ```bash
-agora init my-two-voice-agent --recipe agora-gradium-two-voice-go
-cd my-two-voice-agent
+agora init my-full-duplex-tts-agent --recipe agora-gradium-full-duplex-tts-go
+cd my-full-duplex-tts-agent
 # add GRADIUM_API_KEY to server/.env
 make setup
 make dev
 ```
 
-`agora init` writes `server/.env` with the Agora App ID and certificate. Without `agora init`, clone `https://github.com/AgoraIO-Community/agora-gradium-two-voice-go`, `cp server/.env.example server/.env`, then run `agora project env write server/.env` (or `agora quickstart env write .`) and fill in the Gradium values.
+`agora init` writes `server/.env` with the Agora App ID and certificate. Without `agora init`, clone `https://github.com/AgoraIO-Community/agora-gradium-full-duplex-tts-go`, `cp server/.env.example server/.env`, then run `agora project env write server/.env` (or `agora quickstart env write .`) and fill in the Gradium values.
 
 | Variable | Required | Description |
 | -------- | -------- | ----------- |

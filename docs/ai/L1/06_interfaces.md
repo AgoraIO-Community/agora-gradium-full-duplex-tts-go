@@ -57,7 +57,7 @@ Error responses use `{ "detail": "..." }`, not the success envelope.
 
 Token expiry is `agentkit.ExpiresInHours(1)`. The same token grants RTC and RTM privileges.
 
-## Agent Payload (Ares ASR → managed OpenAI → two-voice Gradium TTS)
+## Agent Payload (Ares ASR → managed OpenAI → Gradium Full-Duplex TTS)
 
 The SDK detects the Gradium `speakers` list and sends the session to the preview endpoint with the `agentkit.PreviewFeatureGradiumSpeakers` gate. The Go server does not POST a hand-written JSON payload to Agora — it uses the SDK builder chain in `server/agent.go`:
 

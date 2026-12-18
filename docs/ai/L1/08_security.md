@@ -81,4 +81,4 @@ If you need real auth, add a middleware step in `server/main.go` that validates 
 
 ## Related Deep Dives
 
-- [Managed Agent Config](L2/managed_agent_config.md) — cascaded ASR / managed LLM / two-voice Gradium TTS config and keys.
+- [Managed Agent Config](L2/managed_agent_config.md) — cascaded ASR / managed LLM / Gradium Full-Duplex TTS config and keys.

@@ -2,7 +2,7 @@
 
 Verification record, 2026-12-17.
 
-- Recipe: `agora-gradium-two-voice-go`
+- Recipe: `agora-gradium-full-duplex-tts-go`
 - SDK: Go `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 (pre-release local checkout through the `replace` in `server/go.mod`)
 - Update, 2026-12-17: the recipe now builds against the published `github.com/AgoraIO/agora-agents-go/v2` v2.21.0; the `replace` directive is gone from `server/go.mod`
 

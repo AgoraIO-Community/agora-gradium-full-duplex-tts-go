@@ -230,7 +230,7 @@ func startFromEnv(t *testing.T) (*startAgentResult, recordedRequest) {
 	return result, httpClient.requests[0]
 }
 
-func TestStartSendsTwoVoiceGradiumPipelineToPreviewEndpoint(t *testing.T) {
+func TestStartSendsGradiumFullDuplexTTSPipelineToPreviewEndpoint(t *testing.T) {
 	result, req := startFromEnv(t)
 	if result.AgentID != "agent-xyz" {
 		t.Fatalf("unexpected agent id %q", result.AgentID)
@@ -294,7 +294,7 @@ func TestStartSendsTwoVoiceGradiumPipelineToPreviewEndpoint(t *testing.T) {
 		t.Fatalf("unexpected tts api_key: %v", params)
 	}
 	if _, ok := params["voice_id"]; ok {
-		t.Fatalf("two-voice tts must not send voice_id: %v", params)
+		t.Fatalf("full-duplex tts must not send voice_id: %v", params)
 	}
 	wantSpeakers := `[{"name":"Sydney","voice_id":"jtEKaLYNn6iif5PR"},{"name":"John","voice_id":"KWJiFWu2O9nMPYcR"}]`
 	if got := string(mustJSON(t, params["speakers"])); got != wantSpeakers {

@@ -33,7 +33,7 @@ After editing, run `make fmt` and `make verify-backend`.
 ## Deploy the Client and Backend Separately
 
 - **Client (Next.js):** build via `cd client && pnpm build`. Configure `AGENT_BACKEND_URL` on the deploy target to the public URL of your Go service. Serve with `pnpm start` or any Node hosting platform.
-- **Backend (Go):** `make build-backend` produces `server/bin/agora-gradium-two-voice-go`. Set `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `GRADIUM_API_KEY`, and optionally the voice IDs, speaker names and `PORT` in the runtime env. Expose `PORT` to your reverse proxy / load balancer.
+- **Backend (Go):** `make build-backend` produces `server/bin/agora-gradium-full-duplex-tts-go`. Set `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `GRADIUM_API_KEY`, and optionally the voice IDs, speaker names and `PORT` in the runtime env. Expose `PORT` to your reverse proxy / load balancer.
 - The two deploys never share env vars. The browser only ever needs `/api/*` to resolve via the rewrite layer.
 
 ## Verify Locally
@@ -77,7 +77,7 @@ If you change runtime behavior, also update:
 ## Roll Back a Bad Deploy
 
 - **Client:** redeploy the previous Next build on the host platform.
-- **Backend:** redeploy the previous Go binary; `agora-gradium-two-voice-go` is a single statically linked binary, so rollback is just running the older artifact.
+- **Backend:** redeploy the previous Go binary; `agora-gradium-full-duplex-tts-go` is a single statically linked binary, so rollback is just running the older artifact.
 
 ## Related Deep Dives
 

@@ -1,10 +1,10 @@
-> **When to Read This:** Load this when an agent needs to implement a Go-backed Agora Conversational AI two-voice Gradium agent in a new repo from this recipe.
+> **When to Read This:** Load this when an agent needs to implement a Go-backed Agora Conversational AI Gradium Full-Duplex TTS agent in a new repo from this recipe.
 
 # From-Scratch Bootstrap
 
 ## Baseline Rule
 
-This repo is the Go-backed two-voice Gradium recipe. Do not implement an Agora ConvoAI integration from memory. Start from this repo's source and docs, then adapt only after the token, Gin start/stop, RTC, RTM, and transcript flow is understood.
+This repo is the Go-backed Gradium Full-Duplex TTS recipe. Do not implement an Agora ConvoAI integration from memory. Start from this repo's source and docs, then adapt only after the token, Gin start/stop, RTC, RTM, and transcript flow is understood.
 
 Why: provider schemas, SDK builder fields, token behavior, and RTM event details can drift. The source files in this repo are the implementation reference for this recipe version.
 

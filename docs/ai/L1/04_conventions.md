@@ -8,7 +8,7 @@
 | -------------- | -------------------------------------------------------------------- |
 | Go formatting  | `gofmt` via `make fmt` / `make fmt-backend`                          |
 | Testing        | `go test ./...` via `make test` / `make verify-backend`; client unit tests (`node:test` + tsx) via `make test-web` |
-| Go modules     | `agora-gradium-two-voice-go/server` (`server/go.mod`); `go 1.23.0`          |
+| Go modules     | `agora-gradium-full-duplex-tts-go/server` (`server/go.mod`); `go 1.23.0`          |
 | TypeScript     | `strict: true` in `client/tsconfig.json`; path alias `@/* → ./src/*` |
 | Linter         | Biome (`client/biome.json`); `noExplicitAny` off, `useExhaustiveDependencies` off |
 | Format         | Biome (`pnpm lint:fix` writes)                                       |

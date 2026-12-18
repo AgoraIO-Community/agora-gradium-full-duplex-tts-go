@@ -1,6 +1,6 @@
-> **When to Read This:** Load this document when you are changing the agent's prompt, speakers, voices, model selection, session options, or the two-voice Gradium preview routing on the Go side.
+> **When to Read This:** Load this document when you are changing the agent's prompt, speakers, voices, model selection, session options, or the Gradium Full-Duplex TTS preview routing on the Go side.
 
-# Agent Config (Ares ASR → managed OpenAI → two-voice Gradium TTS)
+# Agent Config (Ares ASR → managed OpenAI → Gradium Full-Duplex TTS)
 
 ## Where It Lives
 

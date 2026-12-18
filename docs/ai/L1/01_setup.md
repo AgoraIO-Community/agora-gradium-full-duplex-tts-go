@@ -8,7 +8,7 @@
 - **Node**: any version the pinned **`pnpm@10.23.0`** supports (root `package.json` `packageManager`).
 - **pnpm** 10.23.0 (enforced by the workspaces config; the root `package.json` is a pnpm workspace).
 - Agora project with App ID + App Certificate and Conversational AI enabled.
-- A Gradium API key and two Gradium voice IDs. Two-voice Gradium is a preview feature; the SDK routes it automatically.
+- A Gradium API key and two Gradium voice IDs. Gradium Full-Duplex TTS is a preview feature; the SDK routes it automatically.
 - `github.com/AgoraIO/agora-agents-go/v2` v2.21.0+ (first release with `GradiumTTSOptions.Speakers`). `server/go.mod` requires it, and `make setup` downloads it.
 
 ## Install
@@ -24,7 +24,7 @@ cd server && go mod tidy
 
 ### Manual setup (without `agora init`)
 
-1. `git clone https://github.com/AgoraIO-Community/agora-gradium-two-voice-go` and `cd agora-gradium-two-voice-go`
+1. `git clone https://github.com/AgoraIO-Community/agora-gradium-full-duplex-tts-go` and `cd agora-gradium-full-duplex-tts-go`
 2. `cp server/.env.example server/.env`
 3. `agora project env write server/.env` (run `agora project use <project>` first, or pass `--project <name-or-id>`), or `agora quickstart env write .`
 4. Fill in `GRADIUM_API_KEY` in `server/.env`.
@@ -82,7 +82,7 @@ make verify-web-api      # client/scripts/verify-api-contracts.ts
 make verify-web-proxy    # client/scripts/verify-local-proxy.ts
 make verify-local-go     # builds cmd/fake-server, runs verify-local-go.ts
 make verify-backend      # cd server && go test ./...
-make build-backend       # produces server/bin/agora-gradium-two-voice-go
+make build-backend       # produces server/bin/agora-gradium-full-duplex-tts-go
 ```
 
 The root `package.json` exposes the same workflows under `pnpm run setup`, `pnpm run dev`, `pnpm run verify`, etc. — the Makefile remains the canonical entry point.

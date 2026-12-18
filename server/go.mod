@@ -1,4 +1,4 @@
-module agora-gradium-two-voice-go/server
+module agora-gradium-full-duplex-tts-go/server
 
 go 1.23.0
 

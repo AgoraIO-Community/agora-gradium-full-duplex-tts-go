@@ -16,7 +16,7 @@
          │      │ RTM data                                                    │ HTTPS
          │ RTC  │                                                             ▼
          ▼      ▼                                                  Agora Conversational AI
-   Agora media + RTM cloud                                    (ASR → LLM → two-voice TTS)
+   Agora media + RTM cloud                                  (ASR → LLM → Full-Duplex TTS)
 ```
 
 ## Voice Session Lifecycle

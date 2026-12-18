@@ -1,5 +1,5 @@
 {
-  "name": "agora-gradium-two-voice-go",
+  "name": "agora-gradium-full-duplex-tts-go",
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@10.23.0",
@@ -23,7 +23,7 @@
     "doctor:local": "bash -c 'set -e; pnpm run doctor; command -v go >/dev/null && echo \"- go available\" || { echo \"- go not found\"; exit 1; }; GO_VERSION=\"$(go env GOVERSION | sed \"s/^go//\")\"; case \"$GO_VERSION\" in 1.23*|1.24*|1.25*|1.26*|2.*) echo \"- go version $GO_VERSION\" ;; *) echo \"- go 1.23 or newer is required; found $GO_VERSION\"; exit 1 ;; esac; bash scripts/setup-server-env.sh prepare; bash scripts/setup-server-env.sh check'",
     "fmt": "cd server && gofmt -w *.go cmd/fake-server/*.go",
     "build": "pnpm run build:backend && pnpm run build:web",
-    "build:backend": "mkdir -p server/bin && cd server && go build -o $(pwd)/bin/agora-gradium-two-voice-go .",
+    "build:backend": "mkdir -p server/bin && cd server && go build -o $(pwd)/bin/agora-gradium-full-duplex-tts-go .",
     "build:web": "cd client && pnpm build",
     "test": "pnpm run test:backend && pnpm run test:web",
     "test:backend": "cd server && go test ./...",

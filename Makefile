@@ -80,7 +80,7 @@ build: build-backend build-web
 
 build-backend:
 	mkdir -p "$(GO_BIN_DIR)"
-	cd server && go build -o "$(GO_BIN_DIR)/agora-gradium-two-voice-go" .
+	cd server && go build -o "$(GO_BIN_DIR)/agora-gradium-full-duplex-tts-go" .
 
 build-web:
 	cd client && pnpm build

@@ -1,6 +1,6 @@
 # Agent Development Guide
 
-This guide is for coding agents making changes in `agora-gradium-two-voice-go`.
+This guide is for coding agents making changes in `agora-gradium-full-duplex-tts-go`.
 
 ## How to Load
 
@@ -25,7 +25,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Backend: Go + Gin in `server`
 - Web API facade: Next rewrites in `client/next.config.ts`
 - Auth: Token007 generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`
-- Default agent config: cascaded pipeline — `vendors.NewAresSTT()` (Agora ASR, `en-US`), `vendors.NewOpenAI` with the Agora-managed `gpt-4o-mini` (no key, URL or vendor), and `vendors.NewGradiumTTS` with two `Speakers`; the SDK routes two-voice Gradium sessions to the preview endpoint (`agentkit.PreviewFeatureGradiumSpeakers`)
+- Default agent config: cascaded pipeline — `vendors.NewAresSTT()` (Agora ASR, `en-US`), `vendors.NewOpenAI` with the Agora-managed `gpt-4o-mini` (no key, URL or vendor), and `vendors.NewGradiumTTS` with two `Speakers`; the SDK routes Gradium Full-Duplex TTS sessions to the preview endpoint (`agentkit.PreviewFeatureGradiumSpeakers`)
 - Requires only `GRADIUM_API_KEY` in `server/.env`; optional `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2` (defaults `jtEKaLYNn6iif5PR` / `KWJiFWu2O9nMPYcR`) and `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` (default Sydney / John). Voice selection lives in `gradiumConfigFromEnv`
 - The system prompt keeps the two hosts on helping the caller plan and brainstorm a voice AI agent. It and the greeting are built from the speaker names and use `{Name}` tags; every reply starts with a tag, and either host may open. The prompt follows Gradium's full-duplex TTS guidance (https://docs.gradium.ai/guides/full-duplex-tts): short turns, frequent switches, each line adds something, plain punctuation, numbers as words
 - The transcript does not say which voice spoke, so the client labels every agent line `Agents` and `stripSpeakerTags` in `client/src/lib/speaker-tags.ts` removes any `{Name}` tags

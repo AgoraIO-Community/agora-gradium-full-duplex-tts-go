@@ -1,5 +1,5 @@
 {
-  "name": "agora-gradium-two-voice-go-client",
+  "name": "agora-gradium-full-duplex-tts-go-client",
   "version": "0.1.0",
   "scripts": {
     "doctor": "pnpm node --import tsx scripts/doctor.ts",

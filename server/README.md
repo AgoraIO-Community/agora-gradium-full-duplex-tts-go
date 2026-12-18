@@ -40,7 +40,7 @@ cp .env.example .env
 go mod tidy
 gofmt -w *.go cmd/fake-server/*.go
 go test ./...
-go build -o ./bin/agora-gradium-two-voice-go .
+go build -o ./bin/agora-gradium-full-duplex-tts-go .
 go run .
 ```
 
@@ -135,7 +135,7 @@ curl -X POST 'http://127.0.0.1:8000/stopAgent' \
 ```bash
 gofmt -w *.go cmd/fake-server/*.go
 go test ./...
-go build -o ./bin/agora-gradium-two-voice-go .
+go build -o ./bin/agora-gradium-full-duplex-tts-go .
 make verify-backend
 ```
 

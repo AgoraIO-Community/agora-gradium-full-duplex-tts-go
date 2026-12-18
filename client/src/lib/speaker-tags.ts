@@ -1,7 +1,7 @@
 /**
- * Two-voice transcript cleanup.
+ * Speaker-tag transcript cleanup for Gradium Full-Duplex TTS.
  *
- * With Gradium two-voice TTS, the LLM writes each speaker's name in braces
+ * With Gradium Full-Duplex TTS, the LLM writes each speaker's name in braces
  * before their words, for example `{Sydney} Hi! {John} Hello.` Gradium uses
  * the tags to switch voices. The agent transcript the client receives does not
  * say which voice spoke, so every agent line is labelled with one shared label,

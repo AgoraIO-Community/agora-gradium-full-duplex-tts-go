@@ -1,12 +1,12 @@
-# agora-gradium-two-voice-go — Repo Card
+# agora-gradium-full-duplex-tts-go — Repo Card
 
-> Two-voice agent (Agora ASR → managed OpenAI → Gradium TTS with two speakers): Next.js web client + Go (Gin + Agora Go Agent SDK) backend.
+> Gradium Full-Duplex TTS agent (Agora ASR → managed OpenAI → Gradium TTS with two speakers): Next.js web client + Go (Gin + Agora Go Agent SDK) backend.
 
 ## Identity
 
 | Field         | Value                                                              |
 | ------------- | ------------------------------------------------------------------ |
-| Demo          | `agora-gradium-two-voice-go` (Go + Next.js)                        |
+| Demo          | `agora-gradium-full-duplex-tts-go` (Go + Next.js)                        |
 | Type          | `distributed-system` (single repo, two co-located processes)       |
 | Language      | Go 1.23 (Gin) backend + Next.js 16 / React 19 / TypeScript client  |
 | Deploy Target | `client/` as Next.js app with rewrites to a reachable Go service   |
