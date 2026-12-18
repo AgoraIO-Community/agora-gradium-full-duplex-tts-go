@@ -1,0 +1,2 @@
+# Golden test files are compared byte for byte, so keep LF on every platform.
+server/testdata/** text eol=lf
