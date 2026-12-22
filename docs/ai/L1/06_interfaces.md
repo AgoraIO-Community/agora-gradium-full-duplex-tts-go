@@ -48,7 +48,7 @@ Error responses use `{ "detail": "..." }`, not the success envelope.
 ```json
 {
   "app_id": "string",
-  "token": "string",                // built by agentkit.GenerateConvoAIToken
+  "token": "string",                // built by agentkit.GenerateClientToken (RTC + RTM)
   "uid": "string",                  // serialized number
   "channel_name": "string",
   "agent_uid": "string"
@@ -59,56 +59,58 @@ Token expiry is `agentkit.ExpiresInHours(1)`. The same token grants RTC and RTM 
 
 ## Agent Payload (Ares ASR → managed OpenAI → Gradium Full-Duplex TTS)
 
-The SDK detects the Gradium `speakers` list and sends the session to the preview endpoint with the `agentkit.PreviewFeatureGradiumSpeakers` gate. The Go server does not POST a hand-written JSON payload to Agora — it uses the SDK builder chain in `server/agent.go`:
+The v3 SDK detects the Gradium `speakers` list and starts an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`) with `agora-feature: avatar-actions` (`agentkit.PreviewFeatureGradiumSpeakers`). The Go server does not POST a hand-written JSON payload to Agora — it uses the SDK builder chain in `server/agent.go`:
 
 ```go
+first, second := s.speakers[0].Name, s.speakers[1].Name
+
 agent := agentkit.NewAgent(
-    /* RTM advanced feature + parameters; prompt and greeting live on the LLM options */
-    agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-        EnableRtm: &enableRTM,
-    }),
-    agentkit.WithParameters(&agentkit.SessionParams{
-        DataChannel:        &dataChannel,        // "rtm"
-        EnableErrorMessage: &enableErrorMessage, // true
-        EnableMetrics:      &enableMetrics,      // true
-    }),
+    s.sessionClient,
+    agentkit.WithInstructions(buildSystemPrompt(first, second)), // agent.instructions
+    agentkit.WithGreeting(buildGreeting(first, second)),         // agent.greeting.text, tagged
     agentkit.WithTurnDetectionConfig(&agentkit.TurnDetectionConfig{
         Language: &asrLanguage, // en-US, sent as asr.language
     }),
 ).
     WithStt(vendors.NewAresSTT()).
     WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
-        Model:           managedLLMModel, // "gpt-4o-mini", Agora-managed: no APIKey/BaseURL/Vendor
-        GreetingMessage: buildGreeting(first, second),
-        SystemMessages:  []map[string]interface{}{{"role": "system", "content": buildSystemPrompt(first, second)}},
+        Model: managedLLMModel, // "gpt-4o-mini", Agora-managed: no APIKey/BaseURL
     })).
     WithTts(vendors.NewGradiumTTS(vendors.GradiumTTSOptions{
-        APIKey:   gradiumAPIKey, // GRADIUM_API_KEY
-        Speakers: speakers,      // [{Name, VoiceID}] from GRADIUM_SPEAKER_n_NAME / GRADIUM_VOICE_ID_n
+        APIKey:   s.gradiumAPIKey, // GRADIUM_API_KEY
+        Speakers: s.speakers,      // [{Name, VoiceID}] from GRADIUM_SPEAKER_n_NAME / GRADIUM_VOICE_ID_n
     }))
 
 session := agent.CreateSession(agentkit.CreateSessionOptions{
-    Channel:         channelName,
-    AgentUID:        strconv.Itoa(agentUID),
-    RemoteUIDs:      []string{strconv.Itoa(userUID)},
-    EnableStringUID: &enableStringUID,
-    IdleTimeout:     &idleTimeout,
-    ExpiresIn:       expiresIn,
+    Channel:       channelName,
+    AgentUID:      strconv.Itoa(agentUID),
+    RemoteUIDs:    []string{strconv.Itoa(userUID)},
+    IdleTimeout:   &idleTimeout,   // 30 seconds
+    MaxDuration:   &maxDuration,   // 3600 seconds
+    AudioScenario: "chorus",       // transport.audio_scenario
 })
-agentID, err := session.Start(ctx)
+sessionID, err := session.Start(ctx) // returned to the browser as agent_id
 ```
 
 Resolved start body (abridged; print the full one with `cd server && go test -run TestDryRunStartBody -v .`):
 
 ```json
+POST /v1/projects/{appid}/sessions/ephemeral
+agora-feature: avatar-actions
+
 {
-  "preset": "openai_gpt_4o_mini",
-  "properties": {
-    "asr": { "vendor": "ares", "language": "en-US" },
-    "llm": { "style": "openai", "greeting_message": "{Sydney} Hi, I'm Sydney. {John} And I'm John. We help you plan and brainstorm voice agents. What would you like to build?", "system_messages": [{ "role": "system", "content": "..." }] },
-    "tts": { "vendor": "gradium", "params": { "api_key": "...", "speakers": [{ "name": "Sydney", "voice_id": "..." }, { "name": "John", "voice_id": "..." }] } },
-    "turn_detection": { "language": "en-US" }
-  }
+  "agent": {
+    "instructions": "...",
+    "greeting": { "mode": "text", "text": "{Sydney} Hi, I'm Sydney. {John} And I'm John. We help you plan and brainstorm voice agents. What would you like to build?" },
+    "pipeline": {
+      "mode": "cascaded",
+      "asr": { "vendor": "ares", "language": "en-US", "credential": { "mode": "managed" } },
+      "llm": { "vendor": "openai", "style": "openai", "model": "gpt-4o-mini", "credential": { "mode": "managed" } },
+      "tts": { "vendor": "gradium", "credential": { "mode": "byok", "fields": { "api_key": "..." } }, "params": { "speakers": [{ "name": "Sydney", "voice_id": "..." }, { "name": "John", "voice_id": "..." }] } }
+    }
+  },
+  "transport": { "type": "rtc", "channel": "...", "uid": "...", "subscribe_uids": ["..."], "audio_scenario": "chorus", "token": "..." },
+  "lifecycle": { "idle_timeout_ms": 30000, "max_duration_ms": 3600000 }
 }
 ```
 
@@ -136,7 +138,7 @@ The agent transcript text does not say which voice spoke, so `QuickstartTranscri
 | `startAgentRequest`           | `server/main.go`                               | `channelName`, `rtcUid`, `userUid`               |
 | `stopAgentRequest`            | `server/main.go`                               | `agentId`                                        |
 | `configData`                  | `server/agent.go`                              | snake_case JSON tags                              |
-| `startAgentResult`            | `server/agent.go`                              | `agent_id`, `channel_name`, `status`, `speakers` |
+| `startAgentResult`            | `server/agent.go`                              | `agent_id` (v3 session ID), `channel_name`, `status` |
 | `AgoraTokenData`              | `client/src/types/conversation.ts`             | Used by `LandingPage` + `ConversationComponent`  |
 | `AgoraRenewalTokens`          | `client/src/types/conversation.ts`             | Renewal handler payload                          |
 | `ConversationComponentProps`  | `client/src/types/conversation.ts`             | Includes RTM client + data                        |

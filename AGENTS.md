@@ -25,12 +25,12 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Backend: Go + Gin in `server`
 - Web API facade: Next rewrites in `client/next.config.ts`
 - Auth: Token007 generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`
-- Default agent config: cascaded pipeline — `vendors.NewAresSTT()` (Agora ASR, `en-US`), `vendors.NewOpenAI` with the Agora-managed `gpt-4o-mini` (no key, URL or vendor), and `vendors.NewGradiumTTS` with two `Speakers`; the SDK routes Gradium Full-Duplex TTS sessions to the preview endpoint (`agentkit.PreviewFeatureGradiumSpeakers`)
+- Default agent config: cascaded pipeline — `vendors.NewAresSTT()` (Agora ASR, `en-US`), `vendors.NewOpenAI` with the Agora-managed `gpt-4o-mini` (no key, URL or vendor), and `vendors.NewGradiumTTS` with two `Speakers`; Gradium with speakers is early access: the v3 SDK starts an ephemeral session and adds `agora-feature: avatar-actions` (`agentkit.PreviewFeatureGradiumSpeakers`) automatically
 - Requires only `GRADIUM_API_KEY` in `server/.env`; optional `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2` (defaults `jtEKaLYNn6iif5PR` / `KWJiFWu2O9nMPYcR`) and `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME` (default Sydney / John). Voice selection lives in `gradiumConfigFromEnv`
 - The system prompt keeps the two hosts on helping the caller plan and brainstorm a voice AI agent. It and the greeting are built from the speaker names and use `{Name}` tags; every reply starts with a tag, and either host may open. The prompt follows Gradium's full-duplex TTS guidance (https://docs.gradium.ai/guides/full-duplex-tts): short turns, frequent switches, each line adds something, plain punctuation, numbers as words
 - The transcript does not say which voice spoke, so the client labels every agent line `Agents` and `stripSpeakerTags` in `client/src/lib/speaker-tags.ts` removes any `{Name}` tags
-- SDK: `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later (`server/go.mod`)
-- Stop-by-ID fallback must use `PreviewRequestOptions`; `AgoraClient.StopAgent` is production-only
+- SDK: `github.com/AgoraIO/agora-agents-go/v3` v3.0.0 (`server/go.mod`); v3 platform host `https://agents.api.agora.io`. The v2 recipe lives on the `v2` branch.
+- Stop-by-ID fallback uses `client.Sessions.Stop` (v3 `sessions/{id}:stop`); `404` and `409 TaskNotRunning`/`TaskConflict` count as already stopped
 
 ## Supported Modes
 

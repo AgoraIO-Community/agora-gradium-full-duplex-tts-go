@@ -23,10 +23,10 @@ Edit `server/agent.go`:
 - **Voices:** defaults are Sydney (`jtEKaLYNn6iif5PR`) and John (`KWJiFWu2O9nMPYcR`). Override with `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2` in `server/.env` (sent as `tts.params.speakers[].voice_id`), or change `gradiumConfigFromEnv` in `server/agent.go` to pick voices another way (per-user choice, database, UI picker). Rename speakers with `GRADIUM_SPEAKER_1_NAME` / `GRADIUM_SPEAKER_2_NAME`; the prompt and greeting follow.
 - **Prompt:** edit `buildSystemPrompt` in `server/agent.go` and update `server/testdata/system-prompt.txt` to match. Keep the `{Name}` format rules (start every reply with a tag, tag every turn, no other braces or markdown) and Gradium's full-duplex guidance (https://docs.gradium.ai/guides/full-duplex-tts): short turns, frequent switches, each line adds something, plain punctuation, numbers as words.
 - **LLM:** change `managedLLMModel` to another Agora-managed OpenAI model (`gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-nano`, `gpt-5-mini`). For any other model, pass `APIKey` and `BaseURL` (BYOK).
-- **Single voice:** replacing `Speakers` with `VoiceID` leaves the preview route; drop the `{Name}` prompt rules too.
-- **Stop path:** the by-ID fallback is `previewStopper` (`PreviewRequestOptions`), not `AgoraClient.StopAgent`.
+- **Single voice:** replacing `Speakers` with `VoiceID` makes it plain single-voice Gradium (no early access header); drop the `{Name}` prompt rules too.
+- **Stop path:** the by-ID fallback is `v3SessionStopper` (`client.Sessions.Stop`).
 - **Agent parameters:** edit `agentkit.WithParameters(...)` / `WithAdvancedFeatures(...)` for server-side RTM data channel, error messages, and metrics.
-- **Session:** edit `agentkit.CreateSessionOptions{...}` fields like `IdleTimeout`, `ExpiresIn`, and `EnableStringUID`.
+- **Session:** edit `agentkit.CreateSessionOptions{...}` fields like `IdleTimeout`, `MaxDuration` and `AudioScenario`.
 
 After editing, run `make fmt` and `make verify-backend`.
 
@@ -63,7 +63,7 @@ make dev
 
 ## Token Renewal
 
-The browser receives `token-privilege-will-expire` from RTC and calls `getConfig()` twice — once with the RTC `client.uid`, once with the stored `agoraData.uid`. The Go backend re-issues RTM-capable RTC tokens via `agentkit.GenerateConvoAIToken`. If a request passes `uid=0`, the backend generates a non-zero UID because Agora RTC treats `0` as auto-assign but RTM token subjects cannot use `0`.
+The browser receives `token-privilege-will-expire` from RTC and calls `getConfig()` twice — once with the RTC `client.uid`, once with the stored `agoraData.uid`. The Go backend re-issues RTM-capable RTC tokens via `agentkit.GenerateClientToken`. If a request passes `uid=0`, the backend generates a non-zero UID because Agora RTC treats `0` as auto-assign but RTM token subjects cannot use `0`.
 
 ## Update Module Guides After Behavior Changes
 

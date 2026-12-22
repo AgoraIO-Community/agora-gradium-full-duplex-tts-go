@@ -1,6 +1,6 @@
 # Agora Agent Service
 
-Gin-based Agora Conversational AI backend using the official Go SDK: `github.com/AgoraIO/agora-agents-go/v2`.
+Gin-based Agora Conversational AI backend using the official Go SDK: `github.com/AgoraIO/agora-agents-go/v3` (Conversational AI v3 platform).
 
 ## Quick Start
 
@@ -102,7 +102,7 @@ agora quickstart env write .
 - `POST /startAgent`
 - `POST /stopAgent`
 
-`/get_config` returns a one-hour combined RTC + RTM token. `/startAgent` starts a cascaded agent: `vendors.NewAresSTT()` (Agora ASR, `asr.language` `en-US` from the turn detection language), `vendors.NewOpenAI` with the Agora-managed `gpt-4o-mini` (the SDK sends it as the `openai_gpt_4o_mini` preset, with no key or URL) and `vendors.NewGradiumTTS` with two `Speakers` (sent in order as `tts.params.speakers`). The SDK routes the session to the preview endpoint because the Gradium config has speakers. `/stopAgent` uses the live session when known, otherwise `Agents.Stop` with `PreviewRequestOptions(PreviewFeatureGradiumSpeakers)`.
+`/get_config` returns a one-hour combined RTC + RTM token. `/startAgent` starts a cascaded agent: `vendors.NewAresSTT()` (Agora ASR, `asr.language` `en-US` from the turn detection language), `vendors.NewOpenAI` with the Agora-managed `gpt-4o-mini` (sent with `credential.mode: managed`, no key or URL) and `vendors.NewGradiumTTS` with two `Speakers` (sent in order as `tts.params.speakers`). Because the Gradium config has speakers, the SDK starts an ephemeral session with `agora-feature: avatar-actions`. `/stopAgent` uses the live session when known, otherwise `client.Sessions.Stop` by session ID; `404` and `409 TaskNotRunning` count as already stopped.
 
 Empty or whitespace-only values count as unset. Voice selection lives in one function, `gradiumConfigFromEnv` in `agent.go`; change it to pick voices another way (per-user choice, database, UI picker), since the SDK just takes a `speakers` list.
 
@@ -116,7 +116,7 @@ go test -run TestDryRunStartBody -v .
 
 ### SDK version
 
-`go.mod` requires `github.com/AgoraIO/agora-agents-go/v2` v2.21.0, the first release with `GradiumTTSOptions.Speakers`. `go mod download` (or `make setup`) fetches it.
+`go.mod` requires `github.com/AgoraIO/agora-agents-go/v3` v3.0.0. `go mod download` (or `make setup`) fetches it.
 
 Manual checks:
 

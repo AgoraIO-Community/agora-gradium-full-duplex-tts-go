@@ -50,7 +50,7 @@ If RTC's `client.uid` is `0` (never reported), the handler skips. Swapping the t
 
 ## One Token String, Concrete UID
 
-The quickstart deliberately uses `GenerateConvoAIToken` for both RTC and RTM to keep setup simple. That only works after the backend has resolved a concrete user UID. Do not pass `0` through to RTM login or RTM renewal.
+The quickstart uses one `GenerateClientToken` token (RTC + RTM, no ConvoAI REST privilege) for both RTC and RTM to keep setup simple. That only works after the backend has resolved a concrete user UID. Do not pass `0` through to RTM login or RTM renewal.
 
 ## CORS Is Wide Open
 
