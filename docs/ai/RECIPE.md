@@ -26,7 +26,7 @@ invariants:
   - id: agent.speaker-tags
     summary: the system prompt makes the LLM start every reply with a {Name} tag and tag every speaker turn; either speaker may open; the greeting is tagged too
   - id: agent.gradium-preview-route
-    summary: Gradium Full-Duplex TTS uses Speakers (never VoiceID), so the SDK routes it to the preview endpoint; stop-by-ID uses PreviewRequestOptions(PreviewFeatureGradiumSpeakers)
+    summary: Gradium Full-Duplex TTS uses Speakers (never VoiceID), so the v3 SDK starts an ephemeral session with agora-feature avatar-actions (PreviewFeatureGradiumSpeakers); stop-by-ID uses client.Sessions.Stop and treats 404 / 409 TaskNotRunning as already stopped
   - id: client.agent-label
     summary: every agent transcript line is labelled Agents and stripSpeakerTags removes any {Name} tags; speaker-tags.ts and its test stay identical across the Go, Python and Next.js versions of this recipe
   - id: audio.mute-sends-silence
@@ -48,16 +48,16 @@ stable_contracts:
 
 Add a voice agent with two assistants to a Go application. In this repo they help the caller plan and brainstorm a voice AI agent. The pipeline is cascaded: Agora's built-in ASR (Ares) transcribes the caller, an Agora-managed OpenAI model writes a reply in which each assistant's words are tagged `{Name}`, and Gradium text-to-speech speaks each part in that assistant's voice. A Go backend issues Agora tokens and starts the agent in an Agora channel through the Agora Go Agent SDK. A browser client joins the same channel over RTC, publishes the microphone, and receives transcripts, agent state and metrics over RTM. The transcript does not say which voice spoke, so the client labels every agent line Agents.
 
-This repo is a complete working example: a Gin backend plus a Next.js client. Gradium Full-Duplex TTS is a preview feature; the SDK routes it to the preview endpoint automatically.
+This repo is a complete working example: a Gin backend plus a Next.js client. It targets the Agora Conversational AI v3 platform (`https://agents.api.agora.io`). Gradium Full-Duplex TTS is an early access feature; the SDK starts it as an ephemeral session with the `agora-feature: avatar-actions` header automatically. The v2 version is on the `v2` branch.
 
 ## Stack and prerequisites
 
 - Go 1.23 or newer (`server/go.mod` declares `go 1.23.0`).
 - Node.js 22 or newer and pnpm for the example client (`packageManager` is `pnpm@10.23.0`). GNU Make.
-- Go SDK: `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or newer, the first release with `GradiumTTSOptions.Speakers`. Install it in your own app:
+- Go SDK: `github.com/AgoraIO/agora-agents-go/v3` v3.0.0. Install it in your own app:
 
   ```bash
-  go get github.com/AgoraIO/agora-agents-go/v2@v2.21.0
+  go get github.com/AgoraIO/agora-agents-go/v3@v3.0.0
   ```
 
 - An Agora project with an App ID, an App Certificate and Conversational AI enabled ([Agora Console](https://console.agora.io/)).
@@ -93,7 +93,7 @@ The client needs `AGENT_BACKEND_URL` so Next can rewrite `/api/*` to Go; `make d
 ## Architecture
 
 - [`server/main.go`](../../server/main.go): Gin routes `GET /get_config`, `POST /startAgent`, `POST /stopAgent`, CORS, `.env` loading, and the configuration error response.
-- [`server/agent.go`](../../server/agent.go): env validation, token generation, the system prompt and greeting, the cascaded agent, session start and stop, and the preview stop fallback.
+- [`server/agent.go`](../../server/agent.go): env validation, token generation, the system prompt and greeting, the cascaded agent, session start and stop, and the stop-by-ID fallback.
 - [`client/next.config.ts`](../../client/next.config.ts): rewrites `/api/*` to `AGENT_BACKEND_URL`.
 - [`client/src/services/api.ts`](../../client/src/services/api.ts): browser calls to `/api/*`.
 - [`client/src/components/LandingPage.tsx`](../../client/src/components/LandingPage.tsx): bootstrap, RTM login and token renewal.
@@ -112,15 +112,15 @@ Flow:
 
 ### Generate RTC + RTM tokens
 
-One token from `GenerateConvoAIToken` carries both RTC and RTM privileges. The UID must be concrete and non-zero, because RTM login is bound to it ([`server/agent.go`](../../server/agent.go)):
+One token from `GenerateClientToken` carries both RTC and RTM privileges, but not the Conversational AI REST privilege. The UID must be concrete and non-zero, because RTM login is bound to it ([`server/agent.go`](../../server/agent.go)):
 
 ```go
 expiry, err := agentkit.ExpiresInHours(1)
-token, err := agentkit.GenerateConvoAIToken(agentkit.GenerateConvoAITokenOptions{
+token, err := agentkit.GenerateClientToken(agentkit.GenerateClientTokenOptions{
 	AppID:          s.appID,
 	AppCertificate: s.certificate,
 	ChannelName:    channelName,
-	UID:            userUID,
+	UID:            strconv.Itoa(userUID),
 	TokenExpire:    expiry,
 })
 ```
@@ -128,8 +128,8 @@ token, err := agentkit.GenerateConvoAIToken(agentkit.GenerateConvoAITokenOptions
 Create the SDK client once at startup:
 
 ```go
+// Area is optional; the default host is https://agents.api.agora.io.
 agoraClient := agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
-	Area:           option.AreaUS,
 	AppID:          appID,
 	AppCertificate: certificate,
 })
@@ -146,15 +146,8 @@ first, second := s.speakers[0].Name, s.speakers[1].Name
 
 agent := agentkit.NewAgent(
 	s.sessionClient,
-	// RTM delivers transcripts, agent state, metrics and errors to the browser.
-	agentkit.WithAdvancedFeatures(&agentkit.AdvancedFeatures{
-		EnableRtm: &enableRTM,
-	}),
-	agentkit.WithParameters(&agentkit.SessionParams{
-		DataChannel:        &dataChannel, // "rtm"
-		EnableErrorMessage: &enableErrorMessage,
-		EnableMetrics:      &enableMetrics,
-	}),
+	agentkit.WithInstructions(buildSystemPrompt(first, second)),
+	agentkit.WithGreeting(buildGreeting(first, second)),
 	// The turn detection language is sent as asr.language.
 	agentkit.WithTurnDetectionConfig(&agentkit.TurnDetectionConfig{
 		Language: &asrLanguage, // Agora.AsrLanguageEnUs
@@ -162,11 +155,7 @@ agent := agentkit.NewAgent(
 ).
 	WithStt(vendors.NewAresSTT()).
 	WithLlm(vendors.NewOpenAI(vendors.OpenAIOptions{
-		Model:           "gpt-4o-mini", // Agora-managed: no APIKey, BaseURL or Vendor
-		GreetingMessage: buildGreeting(first, second),
-		SystemMessages: []map[string]interface{}{
-			{"role": "system", "content": buildSystemPrompt(first, second)},
-		},
+		Model: "gpt-4o-mini", // Agora-managed: no APIKey or BaseURL
 	})).
 	WithTts(vendors.NewGradiumTTS(vendors.GradiumTTSOptions{
 		APIKey: s.gradiumAPIKey,
@@ -176,18 +165,20 @@ agent := agentkit.NewAgent(
 		},
 	}))
 
+idleTimeout := 30
+maxDuration := 3600 // seconds
 session := agent.CreateSession(agentkit.CreateSessionOptions{
-	Channel:         channelName,
-	AgentUID:        strconv.Itoa(agentUID),
-	RemoteUIDs:      []string{strconv.Itoa(userUID)},
-	EnableStringUID: &enableStringUID, // false
-	IdleTimeout:     &idleTimeout,     // 30 seconds
-	ExpiresIn:       expiresIn,
+	Channel:       channelName,
+	AgentUID:      strconv.Itoa(agentUID),
+	RemoteUIDs:    []string{strconv.Itoa(userUID)},
+	IdleTimeout:   &idleTimeout,
+	MaxDuration:   &maxDuration,
+	AudioScenario: "chorus", // sent as transport.audio_scenario
 })
-agentID, err := session.Start(ctx)
+sessionID, err := session.Start(ctx)
 ```
 
-`enableRTM`, `enableErrorMessage` and `enableMetrics` are `true`, and `dataChannel` is `agentkit.ParametersDataChannel("rtm")`. Keep the returned `agentID`; the client needs it to stop the session. This repo also keeps the `session` in memory, keyed by agent ID.
+`Start` returns the session ID; this repo returns it to the browser as `agent_id`, and the client needs it to stop the session. This repo also keeps the `session` in memory, keyed by that ID. v3 always delivers transcripts, agent state, metrics and errors over RTM, so the v2 `advanced_features.enable_rtm`, `parameters.data_channel`, `enable_metrics`, `enable_error_message` and `enable_string_uid` settings are gone, and `expires_in` became `MaxDuration`.
 
 ### The prompt and greeting
 
@@ -217,9 +208,9 @@ Gradium only needs each reply to start with a tag, so either speaker may open. T
 ### What the SDK does for you
 
 - `NewAresSTT()` sends `asr.vendor: ares`; the turn detection language becomes `asr.language: en-US`.
-- `NewOpenAI` with only `Model` set is Agora-managed. The SDK sends the top-level `preset: openai_gpt_4o_mini` and an `llm` block with the system message and greeting but no key, URL or model. Managed models: `gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-nano`, `gpt-5-mini`.
+- `NewOpenAI` with only `Model` set is Agora-managed. The SDK sends an `llm` block with `credential.mode: managed`, `vendor: openai` and the model, but no key or URL. The prompt and greeting go to `agent.instructions` and `agent.greeting`.
 - `GradiumTTSOptions.Speakers` is sent in order as `tts.params.speakers: [{name, voice_id}, ...]`. Gradium switches voice at each `{Name}` tag; untagged text at the start of a reply is spoken in the first speaker's voice.
-- Because the resolved `tts` block is Gradium with a non-empty `speakers` list, the SDK routes the whole session lifecycle to the preview endpoint with `agentkit.PreviewFeatureGradiumSpeakers`. No headers or extra code are needed for start. Single-voice Gradium (`VoiceID`) stays on production.
+- Because the resolved `tts` block is Gradium with a non-empty `speakers` list, the SDK starts an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`) and adds `agora-feature: avatar-actions` (`agentkit.PreviewFeatureGradiumSpeakers`). No headers or extra code are needed. The SDK refuses to `Save` this pipeline as a reusable agent. Single-voice Gradium (`VoiceID`) is generally available and needs no header.
 
 To see the exact request without calling Agora, run `cd server && go test -run TestDryRunStartBody -v .`
 
@@ -237,21 +228,12 @@ It also hides an unfinished tag at the end of a streaming message and drops stra
 
 ### Stop by agent ID
 
-`session.Stop` is tried first. If the in-memory session is gone, for example after a restart, stop by ID. `client.StopAgent` targets production only and does not know preview agents, so call `Agents.Stop` with a ConvoAI token and the preview request options:
+`session.Stop` is tried first. If the in-memory session is gone, for example after a restart, stop by ID with the Platform session API. No `agora-feature` header is needed after start:
 
 ```go
-token, err := agentkit.GenerateConvoAIToken(agentkit.GenerateConvoAITokenOptions{
-	AppID:          p.client.AppID(),
-	AppCertificate: p.client.AppCertificate(),
-	ChannelName:    "stop",
-	UID:            0,
-})
-opts := append([]option.RequestOption{option.WithToken(token)},
-	p.client.PreviewRequestOptions(agentkit.PreviewFeatureGradiumSpeakers)...)
-err = p.client.Agents.Stop(ctx, &Agora.StopAgentsRequest{Appid: p.client.AppID(), AgentID: agentID}, opts...)
-var apiErr *core.APIError
-if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
-	return nil // already stopped
+_, err := client.Sessions.Stop(ctx, sessionID) // POST /v1/projects/{appid}/sessions/{id}:stop
+if sessionAlreadyStopped(err) {                // 404, or 409 TaskNotRunning / TaskConflict
+	return nil
 }
 ```
 
@@ -286,7 +268,7 @@ Validation errors return 400 with `{ "detail": "..." }` (empty `channelName`, `r
 | Greeting | `buildGreeting` in `server/agent.go`. Keep it tagged. |
 | LLM | `managedLLMModel` in `server/agent.go` (another managed model), or `APIKey` + `BaseURL` for BYOK. |
 | ASR language | `asrLanguage` in `server/agent.go`. |
-| RTM, metrics, idle timeout, expiry | `WithParameters`, `WithAdvancedFeatures` and `CreateSessionOptions` in `server/agent.go`. |
+| Idle timeout, max duration, audio scenario | `CreateSessionOptions` in `server/agent.go`. |
 | Request or response fields | `server/main.go`, `client/src/services/api.ts` and `client/scripts/verify-api-contracts.ts`. Change all three together. |
 | UI | `client/src/components/`, `client/src/lib/conversation.ts`, `client/src/lib/speaker-tags.ts`, `client/src/types/conversation.ts`. |
 
@@ -307,19 +289,20 @@ These need no live credentials. For a live check, put your `GRADIUM_API_KEY` in 
 
 ## Gotchas
 
-- Set `Speakers`, not `VoiceID`. The SDK rejects both together, and a single `VoiceID` leaves the preview route, so the reply is spoken in one voice with the tags stripped or read out.
+- Set `Speakers`, not `VoiceID`. The SDK rejects both together, and a single `VoiceID` is plain single-voice Gradium, so the reply is spoken in one voice with the tags stripped or read out.
 - Speaker names are case-sensitive, must be unique, and must not contain braces. The names in the prompt must match the names in `Speakers` exactly.
 - If you edit the prompt, keep the tag rules. Without tags, the whole reply is spoken by the first speaker.
 - The transcript text does not say which voice spoke, so do not try to label agent lines by speaker; the client labels them all Agents.
-- Stop-by-ID must use `PreviewRequestOptions(agentkit.PreviewFeatureGradiumSpeakers)` plus a ConvoAI token. `AgoraClient.StopAgent` is production-only and cannot find a preview agent.
+- Stop-by-ID uses `client.Sessions.Stop`. A second stop of the same session returns `409 TaskNotRunning`; treat it as already stopped.
+- Gradium speakers is early access: it works only as an ephemeral session (`agent.CreateSession(...).Start`), never as a saved agent.
 - Keep `AGORA_APP_CERTIFICATE` and `GRADIUM_API_KEY` on the server. Never put them in `client/` or `NEXT_PUBLIC_*` variables.
-- Managed OpenAI accepts only the supported models and no `BaseURL` or `Vendor`. Pass `APIKey` and `BaseURL` for any other model.
+- Managed OpenAI accepts only the supported models and no `BaseURL`. Pass `APIKey` and `BaseURL` for any other model. If you add `Temperature` or `TopP`, use at most one decimal place (`0.9`, not `0.95`); the v3 API rejects more.
 - Tokens: the user UID must be non-zero for RTM. Tokens last one hour in this repo; renew RTC and RTM before expiry.
 - `idle_timeout` is 30 seconds here (`IdleTimeout` in `CreateSessionOptions`). It is how long the session may sit idle before the service ends it, so an abandoned call ends on its own. Raise it if quiet pauses should not end the call.
 - Do not add `client/app/api/**/route.ts`. Route handlers shadow the rewrites and `make verify` fails.
 - `AGENT_BACKEND_URL` must be set for the client, or every `/api/*` call returns 404.
 - CORS allows all origins in this demo. Restrict it before exposing the Go service publicly.
-- The Conversational AI preview must be reachable from your Agora project. A `503` on join usually means the preview route was dropped.
+- The project needs early access to the `avatar-actions` feature. A `403` on start usually means it is not enabled for the project.
 - A mute control must not stop or unpublish the mic track immediately. Send silence first (`track.setVolume(0)` for about 1.5 s), then call `track.setEnabled(false)` to release the device. Otherwise the user's turn never ends if they mute mid-sentence, because turn detection never hears the pause. Clear the pending release timer on unmute and on unmount. Do not unpublish to mute. See `client/src/components/ConversationComponent.tsx`:
 
 ```ts

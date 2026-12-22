@@ -1,72 +1,73 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
-	"io"
+	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"reflect"
 	"strings"
 	"sync"
 	"testing"
 
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit"
-	"github.com/AgoraIO/agora-agents-go/v2/agentkit/vendors"
-	"github.com/AgoraIO/agora-agents-go/v2/option"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit"
+	"github.com/AgoraIO/agora-agents-go/v3/agentkit/vendors"
+	"github.com/AgoraIO/agora-agents-go/v3/core"
 )
 
 type recordedRequest struct {
 	Method  string
-	URL     string
+	Path    string
 	Feature string
 	Body    map[string]interface{}
 }
 
-// recordingHTTPClient captures requests (after the SDK's preview gate wrapper
-// has set its header) and replies with a canned JSON body.
-type recordingHTTPClient struct {
+// platformStub is a local stand-in for the v3 Platform API. The SDK sends
+// requests to it through AGORA_AGENTS_V3_BASE_URL, so the real request path,
+// headers and body are recorded.
+type platformStub struct {
 	mu       sync.Mutex
 	requests []recordedRequest
-	status   int
-	response string
 }
 
-func (c *recordingHTTPClient) Do(req *http.Request) (*http.Response, error) {
-	rec := recordedRequest{
-		Method:  req.Method,
-		URL:     req.URL.String(),
-		Feature: req.Header.Get(agentkit.PreviewFeatureHeader),
-	}
-	if req.Body != nil {
-		raw, _ := io.ReadAll(req.Body)
-		if len(raw) > 0 {
-			_ = json.Unmarshal(raw, &rec.Body)
+func newPlatformStub(t *testing.T) *platformStub {
+	t.Helper()
+	stub := &platformStub{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec := recordedRequest{Method: r.Method, Path: r.URL.Path, Feature: r.Header.Get(agentkit.PreviewFeatureHeader)}
+		_ = json.NewDecoder(r.Body).Decode(&rec.Body)
+		stub.mu.Lock()
+		stub.requests = append(stub.requests, rec)
+		stub.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, ":stop") {
+			if strings.Contains(r.URL.Path, "/gone:") {
+				w.WriteHeader(http.StatusConflict)
+				_, _ = w.Write([]byte(`{"reason":"TaskNotRunning"}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"agent_session_id":"sess-1","status":"stopping","create_ts":1,"stop_ts":null,"failure":null}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"agent_session_id":"sess-1","status":"STARTING","create_ts":1}`))
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("AGORA_AGENTS_V3_BASE_URL", server.URL)
+	return stub
+}
+
+func (p *platformStub) find(t *testing.T, method, suffix string) recordedRequest {
+	t.Helper()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, req := range p.requests {
+		if req.Method == method && strings.HasSuffix(req.Path, suffix) {
+			return req
 		}
 	}
-	c.mu.Lock()
-	c.requests = append(c.requests, rec)
-	c.mu.Unlock()
-
-	status := c.status
-	if status == 0 {
-		status = http.StatusOK
-	}
-	return &http.Response{
-		StatusCode: status,
-		Header:     http.Header{"Content-Type": []string{"application/json"}},
-		Body:       io.NopCloser(strings.NewReader(c.response)),
-		Request:    req,
-	}, nil
-}
-
-func newTestClient(httpClient *recordingHTTPClient) *agentkit.AgoraClient {
-	return agentkit.NewAgoraClient(agentkit.AgoraClientOptions{
-		Area:           option.AreaUS,
-		AppID:          strings.Repeat("a", 32),
-		AppCertificate: strings.Repeat("b", 32),
-		HTTPClient:     httpClient,
-	})
+	t.Fatalf("no %s request ending in %q; got %+v", method, suffix, p.requests)
+	return recordedRequest{}
 }
 
 func setAgoraEnv(t *testing.T) {
@@ -208,91 +209,89 @@ func TestSystemPromptMatchesGolden(t *testing.T) {
 	}
 }
 
-// startFromEnv starts an agent from a service built by newAgentService and
-// returns the start result and the recorded join request.
-func startFromEnv(t *testing.T) (*startAgentResult, recordedRequest) {
+// startFromEnv starts an agent from a service built by newAgentService against
+// the Platform API stub and returns the start result and the recorded request.
+func startFromEnv(t *testing.T) (*startAgentResult, recordedRequest, *agentService, *platformStub) {
 	t.Helper()
-	httpClient := &recordingHTTPClient{response: `{"agent_id":"agent-xyz","create_ts":1,"status":"RUNNING"}`}
+	stub := newPlatformStub(t)
 	setAgoraEnv(t)
 	setGradiumEnv(t)
 	svc, err := newAgentService()
 	if err != nil {
 		t.Fatalf("newAgentService: %v", err)
 	}
-	svc.sessionClient = newTestClient(httpClient)
 	result, err := svc.start("room-1", 1234, 5678)
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
-	if len(httpClient.requests) != 1 {
-		t.Fatalf("expected 1 request, got %d", len(httpClient.requests))
-	}
-	return result, httpClient.requests[0]
+	return result, stub.find(t, http.MethodPost, "/sessions/ephemeral"), svc, stub
 }
 
-func TestStartSendsGradiumFullDuplexTTSPipelineToPreviewEndpoint(t *testing.T) {
-	result, req := startFromEnv(t)
-	if result.AgentID != "agent-xyz" {
+func TestStartSendsGradiumFullDuplexTTSAsEphemeralSession(t *testing.T) {
+	result, req, _, _ := startFromEnv(t)
+	if result.AgentID != "sess-1" {
 		t.Fatalf("unexpected agent id %q", result.AgentID)
 	}
 
-	// Preview route: preview base URL and the Gradium speakers gate.
-	if !strings.HasPrefix(req.URL, agentkit.PreviewAPIBaseURL) || !strings.HasSuffix(req.URL, "/join") {
-		t.Fatalf("expected preview join URL, got %s", req.URL)
+	// Early access: an ephemeral session with the avatar-actions feature header.
+	wantPath := "/conversational-ai/v1/projects/" + strings.Repeat("a", 32) + "/sessions/ephemeral"
+	if req.Path != wantPath {
+		t.Fatalf("expected %s, got %s", wantPath, req.Path)
 	}
 	if req.Feature != agentkit.PreviewFeatureGradiumSpeakers {
-		t.Fatalf("expected agora-feature %q, got %q", agentkit.PreviewFeatureGradiumSpeakers, req.Feature)
+		t.Fatalf("expected agora-feature avatar-actions, got %q", req.Feature)
 	}
 
-	props, _ := req.Body["properties"].(map[string]interface{})
-	if props == nil {
-		t.Fatalf("missing properties in body: %v", req.Body)
+	agent, _ := req.Body["agent"].(map[string]interface{})
+	if agent == nil {
+		t.Fatalf("missing agent in body: %v", req.Body)
 	}
-	if _, ok := props["mllm"]; ok {
-		t.Fatalf("did not expect an mllm block in a cascaded session: %v", props["mllm"])
+	if agent["instructions"] != buildSystemPrompt("Sydney", "John") {
+		t.Fatalf("unexpected instructions: %v", agent["instructions"])
+	}
+	greeting, _ := agent["greeting"].(map[string]interface{})
+	if greeting["text"] != buildGreeting("Sydney", "John") {
+		t.Fatalf("unexpected greeting: %v", agent["greeting"])
+	}
+	pipeline, _ := agent["pipeline"].(map[string]interface{})
+	if pipeline == nil {
+		t.Fatalf("missing pipeline: %v", agent)
+	}
+	if _, ok := pipeline["mllm"]; ok {
+		t.Fatalf("did not expect an mllm block in a cascaded session: %v", pipeline["mllm"])
 	}
 
 	// ASR: Agora's built-in Ares, English.
-	asr, _ := props["asr"].(map[string]interface{})
+	asr, _ := pipeline["asr"].(map[string]interface{})
 	if asr["vendor"] != "ares" || asr["language"] != "en-US" {
 		t.Fatalf("unexpected asr block: %v", asr)
 	}
 
-	// LLM: Agora-managed OpenAI. The SDK turns the model into a top-level
-	// preset and sends no key, URL, vendor or model in the llm block.
-	if req.Body["preset"] != "openai_gpt_4o_mini" {
-		t.Fatalf("expected preset openai_gpt_4o_mini for %s, got %v", managedLLMModel, req.Body["preset"])
-	}
-	llm, _ := props["llm"].(map[string]interface{})
+	// LLM: Agora-managed OpenAI, with no key or URL.
+	llm, _ := pipeline["llm"].(map[string]interface{})
 	if llm == nil {
-		t.Fatalf("missing llm block: %v", props)
+		t.Fatalf("missing llm block: %v", pipeline)
 	}
-	for _, k := range []string{"api_key", "url", "vendor", "params"} {
+	for _, k := range []string{"api_key", "url"} {
 		if _, ok := llm[k]; ok {
 			t.Fatalf("managed llm must not send %s: %v", k, llm)
 		}
 	}
-	if llm["greeting_message"] != buildGreeting("Sydney", "John") {
-		t.Fatalf("unexpected greeting: %v", llm["greeting_message"])
-	}
-	msgs, _ := llm["system_messages"].([]interface{})
-	if len(msgs) != 1 {
-		t.Fatalf("expected one system message, got %v", llm["system_messages"])
-	}
-	msg, _ := msgs[0].(map[string]interface{})
-	if msg["role"] != "system" || msg["content"] != buildSystemPrompt("Sydney", "John") {
-		t.Fatalf("unexpected system message: %v", msg)
+	raw := string(mustJSON(t, llm))
+	if !strings.Contains(raw, managedLLMModel) || !strings.Contains(raw, "managed") {
+		t.Fatalf("expected the managed %s model, got %s", managedLLMModel, raw)
 	}
 
 	// TTS: Gradium with two speakers in order, and no single voice_id.
-	tts, _ := props["tts"].(map[string]interface{})
+	tts, _ := pipeline["tts"].(map[string]interface{})
 	if tts["vendor"] != "gradium" {
 		t.Fatalf("unexpected tts vendor: %v", tts)
 	}
-	params, _ := tts["params"].(map[string]interface{})
-	if params["api_key"] != "gradium-key" {
-		t.Fatalf("unexpected tts api_key: %v", params)
+	ttsJSON := string(mustJSON(t, tts))
+	if !strings.Contains(ttsJSON, "gradium-key") {
+		t.Fatalf("expected the Gradium key in the tts block: %s", ttsJSON)
 	}
+	params, _ := tts["params"].(map[string]interface{})
 	if _, ok := params["voice_id"]; ok {
 		t.Fatalf("full-duplex tts must not send voice_id: %v", params)
 	}
@@ -301,51 +300,97 @@ func TestStartSendsGradiumFullDuplexTTSPipelineToPreviewEndpoint(t *testing.T) {
 		t.Fatalf("speakers = %s, want %s", got, wantSpeakers)
 	}
 
-	adv, _ := props["advanced_features"].(map[string]interface{})
-	if adv["enable_rtm"] != true {
-		t.Fatalf("unexpected advanced_features: %v", adv)
+	// v2-only fields are gone; RTC settings live on the transport.
+	body := string(mustJSON(t, req.Body))
+	for _, gone := range []string{"enable_rtm", "data_channel", "enable_metrics", "enable_error_message", "enable_string_uid", "expires_in", "advanced_features"} {
+		if strings.Contains(body, gone) {
+			t.Fatalf("v3 body must not contain %s: %s", gone, body)
+		}
 	}
-	pr, _ := props["parameters"].(map[string]interface{})
-	if pr["data_channel"] != "rtm" || pr["enable_error_message"] != true || pr["enable_metrics"] != true {
-		t.Fatalf("unexpected parameters: %v", pr)
+	transport, _ := req.Body["transport"].(map[string]interface{})
+	if transport["channel"] != "room-1" || transport["uid"] != "1234" || transport["audio_scenario"] != "chorus" {
+		t.Fatalf("unexpected transport: %v", transport)
+	}
+	if subscribers, _ := transport["subscribe_uids"].([]interface{}); len(subscribers) != 1 || subscribers[0] != "5678" {
+		t.Fatalf("expected subscribe_uids [5678], got %v", transport["subscribe_uids"])
+	}
+	lifecycle, _ := req.Body["lifecycle"].(map[string]interface{})
+	if lifecycle["idle_timeout_ms"] != float64(30000) || lifecycle["max_duration_ms"] != float64(3600000) {
+		t.Fatalf("unexpected lifecycle: %v", lifecycle)
 	}
 }
 
 // TestDryRunStartBody prints the resolved start request without calling
 // Agora. Run it with: go test -run TestDryRunStartBody -v
 func TestDryRunStartBody(t *testing.T) {
-	_, req := startFromEnv(t)
-	pretty, err := json.MarshalIndent(req.Body, "", "  ")
+	_, req, _, _ := startFromEnv(t)
+	redacted := strings.ReplaceAll(string(mustJSON(t, req.Body)), "gradium-key", "<GRADIUM_API_KEY>")
+	var body map[string]interface{}
+	_ = json.Unmarshal([]byte(redacted), &body)
+	if transport, ok := body["transport"].(map[string]interface{}); ok {
+		transport["token"] = "<agent token>"
+	}
+	pretty, err := json.MarshalIndent(body, "", "  ")
 	if err != nil {
 		t.Fatalf("marshal body: %v", err)
 	}
-	t.Logf("POST %s\nagora-feature: %s\n%s", req.URL, req.Feature, pretty)
+	t.Logf("POST %s\nagora-feature: %s\n%s", req.Path, req.Feature, pretty)
 }
 
-func TestPreviewStopperUsesPreviewEndpointAndGate(t *testing.T) {
-	httpClient := &recordingHTTPClient{response: `{}`}
-	stopper := previewStopper{client: newTestClient(httpClient)}
+func TestStopUsesSessionStopAndTreatsFinishedSessionsAsStopped(t *testing.T) {
+	_, _, svc, stub := startFromEnv(t)
+	if err := svc.stop("sess-1"); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+	stub.find(t, http.MethodPost, "/sessions/sess-1:stop")
 
-	if err := stopper.StopAgent(context.Background(), "agent-9"); err != nil {
-		t.Fatalf("StopAgent returned error: %v", err)
+	// A session this process never started (for example after a restart)
+	// that already ended server-side still stops cleanly: 409 TaskNotRunning.
+	if err := svc.stop("gone"); err != nil {
+		t.Fatalf("stop of a finished session returned error: %v", err)
 	}
-	if len(httpClient.requests) != 1 {
-		t.Fatalf("expected 1 request, got %d", len(httpClient.requests))
+	stub.find(t, http.MethodPost, "/sessions/gone:stop")
+}
+
+func TestSessionAlreadyStopped(t *testing.T) {
+	apiError := func(status int, body string) error {
+		return core.NewAPIError(status, http.Header{}, errors.New(body))
 	}
-	req := httpClient.requests[0]
-	if !strings.HasPrefix(req.URL, agentkit.PreviewAPIBaseURL) || !strings.HasSuffix(req.URL, "/agents/agent-9/leave") {
-		t.Fatalf("unexpected stop URL %s", req.URL)
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"not found", apiError(http.StatusNotFound, `{"reason":"TaskNotFound"}`), true},
+		{"not running", apiError(http.StatusConflict, `{"reason":"TaskNotRunning"}`), true},
+		{"stopping", apiError(http.StatusConflict, `{"reason":"TaskConflict"}`), true},
+		{"other conflict", apiError(http.StatusConflict, `{"reason":"IdempotencyKeyConflict"}`), false},
+		{"server error", apiError(http.StatusInternalServerError, `{"reason":"InternalError"}`), false},
+		{"transport error", errors.New("connection reset"), false},
+		{"nil", nil, false},
 	}
-	if req.Feature != agentkit.PreviewFeatureGradiumSpeakers {
-		t.Fatalf("expected agora-feature %q, got %q", agentkit.PreviewFeatureGradiumSpeakers, req.Feature)
+	for _, tc := range cases {
+		if got := sessionAlreadyStopped(tc.err); got != tc.want {
+			t.Errorf("%s: sessionAlreadyStopped = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
 
-func TestPreviewStopperTreatsNotFoundAsStopped(t *testing.T) {
-	httpClient := &recordingHTTPClient{status: http.StatusNotFound, response: `{"reason":"NotFound"}`}
-	stopper := previewStopper{client: newTestClient(httpClient)}
-	if err := stopper.StopAgent(context.Background(), "gone"); err != nil {
-		t.Fatalf("expected 404 to be treated as stopped, got %v", err)
+func TestStartRejectsValuesOverV3Limits(t *testing.T) {
+	setAgoraEnv(t)
+	setGradiumEnv(t)
+	svc, err := newAgentService()
+	if err != nil {
+		t.Fatalf("newAgentService: %v", err)
+	}
+	if _, err := svc.start(strings.Repeat("c", 65), 1, 2); err == nil || err.Error() != errChannelNameTooLong {
+		t.Fatalf("expected %q, got %v", errChannelNameTooLong, err)
+	}
+	if _, err := svc.start("room", maxRTCUID+1, 2); err == nil || err.Error() != errAgentUIDTooLarge {
+		t.Fatalf("expected %q, got %v", errAgentUIDTooLarge, err)
+	}
+	if _, err := svc.generateConfig("room", maxRTCUID+1); err == nil || err.Error() != errUIDTooLarge {
+		t.Fatalf("expected %q, got %v", errUIDTooLarge, err)
 	}
 }
 

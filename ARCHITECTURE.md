@@ -41,9 +41,9 @@ Agora Cloud Services
 ## Shared Flow
 
 1. `GET /api/get_config` returns app ID, token, channel, user UID, and agent UID.
-2. `POST /api/startAgent` creates a cascaded agent session scoped to the requesting user: Agora ASR (`asr.vendor=ares`, `asr.language=en-US`), an Agora-managed OpenAI model (`gpt-4o-mini`, sent as the `openai_gpt_4o_mini` preset with no key or URL) and Gradium TTS with two speakers (`tts.params.speakers`). The SDK detects the Gradium speakers list and routes the session to the Agora preview endpoint with `agora-feature` set to `agentkit.PreviewFeatureGradiumSpeakers`.
+2. `POST /api/startAgent` creates a cascaded agent session scoped to the requesting user: Agora ASR (`asr.vendor=ares`, `asr.language=en-US`), an Agora-managed OpenAI model (`gpt-4o-mini`, `credential.mode: managed`, no key or URL) and Gradium TTS with two speakers (`tts.params.speakers`). The v3 SDK detects the Gradium speakers list, starts an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral` on `https://agents.api.agora.io`) and sets `agora-feature: avatar-actions` (`agentkit.PreviewFeatureGradiumSpeakers`).
 3. The agent joins RTC, publishes audio, and emits transcript events over RTM. The transcript does not say which voice spoke, so the client labels every agent line `Agents` and strips any `{Name}` tags.
-4. `POST /api/stopAgent` stops the in-memory session or falls back to stateless stop by agent ID through `PreviewRequestOptions(PreviewFeatureGradiumSpeakers)` (`AgoraClient.StopAgent` is production-only).
+4. `POST /api/stopAgent` stops the in-memory session or falls back to stateless stop by session ID through `client.Sessions.Stop` (`sessions/{id}:stop`); `404` and `409 TaskNotRunning` count as already stopped.
 
 ## API Contract
 
@@ -57,7 +57,7 @@ The frontend always calls `/api/*`. `client/next.config.ts` rewrites those paths
 
 ## Authentication
 
-The Go backend uses app credentials mode with the official Agora Agent Server SDK for Go. Combined RTC + RTM tokens are generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`, and REST auth is handled by the SDK. `GRADIUM_API_KEY` is read by the Go backend only and sent in the `tts` block, with the two speakers (default voices, overridable with `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2`). ASR and LLM are Agora-managed, so no other vendor keys exist. The SDK (`agora-agents-go/v2` v2.21.0 or later) routes Gradium Full-Duplex TTS sessions to the preview endpoint automatically.
+The Go backend uses app credentials mode with the official Agora Agent Server SDK for Go. Combined RTC + RTM tokens are generated from `AGORA_APP_ID` and `AGORA_APP_CERTIFICATE`, and REST auth is handled by the SDK. `GRADIUM_API_KEY` is read by the Go backend only and sent in the `tts` block, with the two speakers (default voices, overridable with `GRADIUM_VOICE_ID_1` / `GRADIUM_VOICE_ID_2`). ASR and LLM are Agora-managed, so no other vendor keys exist. The SDK (`agora-agents-go/v3` v3.0.0) starts Gradium Full-Duplex TTS sessions as ephemeral sessions with the `avatar-actions` feature header automatically.
 
 ## References
 

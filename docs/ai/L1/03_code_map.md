@@ -56,11 +56,11 @@ client/                   # Next.js 16 web app
   docs/                   # Workflow + review + project state templates
 
 server/                   # Go (Gin) backend
-  go.mod                  # module agora-gradium-full-duplex-tts-go/server, go 1.23.0, agora-agents-go/v2 v2.21.0
+  go.mod                  # module agora-gradium-full-duplex-tts-go/server, go 1.23.0, agora-agents-go/v3 v3.0.0
   go.sum
   main.go                 # newRouter(), CORS, env loading, route registration
   agent.go                # agentService, Gradium env, prompt/greeting, generateConfig, start, stop
-  agent_test.go           # start body (ares / managed LLM / gradium speakers), preview routing, dry run
+  agent_test.go           # start body (ares / managed LLM / gradium speakers), ephemeral session + avatar-actions header, stop, dry run
   testdata/
     system-prompt.txt     # Default prompt (Sydney / John); identical in the Go, Python and Next.js recipes
   main_test.go            # Go unit tests covering routes + agentService

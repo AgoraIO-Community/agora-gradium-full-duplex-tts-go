@@ -2,7 +2,7 @@
 
 A voice agent with two assistants, Sydney and John, who help you plan and brainstorm a voice AI agent of your own, talking together in two different Gradium voices. It is built with the [Agora Go Agent SDK](https://github.com/AgoraIO/agora-agents-go). A Next.js voice client talks to a Go Gin backend that issues Agora tokens and starts a cascaded agent: Agora's built-in speech recognition, an Agora-managed OpenAI model and Gradium text-to-speech with two speakers. The client shows live transcripts, agent state and latency metrics over RTM.
 
-Gradium Full-Duplex TTS is a preview feature. The SDK routes the whole session to the preview endpoint for you, so no extra code or headers are needed.
+This recipe uses the Agora Conversational AI **v3** platform (`https://agents.api.agora.io`) through `github.com/AgoraIO/agora-agents-go/v3`. Gradium with a speakers list is an early access feature: the SDK runs it as an ephemeral session and adds the `agora-feature: avatar-actions` header for you, so no extra code or headers are needed. The v2 version of this recipe is on the [`v2` branch](https://github.com/AgoraIO-Community/agora-gradium-full-duplex-tts-go/tree/v2).
 
 ## Pipeline
 
@@ -18,7 +18,7 @@ Gradium Full-Duplex TTS is a preview feature. The SDK routes the whole session t
 - The [Agora CLI](https://www.npmjs.com/package/agoraio-cli), for the recommended path.
 - An Agora project with an App ID, an App Certificate and Conversational AI enabled ([Agora Console](https://console.agora.io/)).
 - A Gradium API key and two Gradium voice IDs, one per speaker.
-- `github.com/AgoraIO/agora-agents-go/v2` v2.21.0 or later. Earlier versions have no `Speakers` option on `GradiumTTSOptions`.
+- `github.com/AgoraIO/agora-agents-go/v3` v3.0.0 (`server/go.mod`). The module path is `github.com/AgoraIO/agora-agents-go/v3`.
 
 ## Run with the Agora CLI
 
@@ -84,7 +84,7 @@ The client needs `AGENT_BACKEND_URL` so Next rewrites `/api/*` to the Go backend
 2. The browser joins RTC, logs in to RTM and publishes the microphone.
 3. The browser calls `/api/startAgent`. The backend builds the cascaded agent (Ares ASR, managed OpenAI, Gradium Full-Duplex TTS) and starts a session. The response carries the agent ID.
 4. Transcripts, agent state, metrics and errors reach the browser over RTM.
-5. `/api/stopAgent` ends the session. If the in-memory session is gone, for example after a restart, the backend stops the agent by ID with the preview request options.
+5. `/api/stopAgent` ends the session. If the in-memory session is gone, for example after a restart, the backend stops it by ID with `client.Sessions.Stop`. A session that has already ended (`404`, or `409 TaskNotRunning`) counts as stopped.
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for the request flow and [docs/ai/RECIPE.md](./docs/ai/RECIPE.md) for a guide to adding a Gradium Full-Duplex TTS agent to your own Go app.
 
@@ -113,7 +113,7 @@ The prompt follows Gradium's [full-duplex TTS guidance](https://docs.gradium.ai/
 - Let them explain the demo. Whenever the caller asks who they are, how they work or how the demo is built, they describe the setup: Ares speech recognition, the Agora-managed OpenAI model writing tagged turns, Gradium Full-Duplex TTS, the Agora Agents SDK server, and RTM transcripts.
 - Teach them about the voice model. The prompt includes a short factual summary of Gradium's Full-Duplex TTS (released December 17, 2026): it generates the whole conversation together so the voices hear each other, supports two or three speakers with natural gaps, overlaps and reactions, and streams audio as it is generated. Callers can ask about it without being sent to the docs. See Gradium's [launch post](https://gradium.ai/blog/full-duplex-tts-dec-2026).
 
-Sessions whose TTS is Gradium with a `speakers` list use Agora's preview endpoint. The SDK detects this from the start request and routes the session there automatically; single-voice Gradium stays on the production endpoint. Stopping an agent by ID without its session uses `PreviewRequestOptions(agentkit.PreviewFeatureGradiumSpeakers)`, because `AgoraClient.StopAgent` always targets production.
+Gradium with a `speakers` list is an early access feature. The SDK detects it in the pipeline, starts an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`) and adds `agora-feature: avatar-actions` (`agentkit.PreviewFeatureGradiumSpeakers`). It refuses to save this pipeline as a reusable agent. Single-voice Gradium (`VoiceID`) is generally available and needs no header. Stopping by ID uses the normal `client.Sessions.Stop` call; no header is needed after start.
 
 ## Muting
 
@@ -140,7 +140,7 @@ Deploy `client/` and `server/` separately. Set `AGENT_BACKEND_URL` in the Next.j
 - **`make doctor-local` fails:** confirm Go 1.23+ and non-empty values for all five required variables in `server/.env`.
 - **`500` with `missing required Gradium settings`:** set the listed variables in `server/.env` and restart the backend.
 - **Frontend cannot reach the backend:** confirm the Go service is running and `AGENT_BACKEND_URL` points to it.
-- **Agent does not join:** confirm Conversational AI is enabled on the project and the Gradium key and both voice IDs are valid. Gradium Full-Duplex TTS sessions run only on the preview endpoint, so confirm the SDK is v2.21.0 or later.
+- **Agent does not join:** confirm Conversational AI is enabled on the project and the Gradium key and both voice IDs are valid. Gradium Full-Duplex TTS sessions must be ephemeral sessions with the `avatar-actions` feature, so confirm the SDK is `agora-agents-go/v3` v3.0.0 or later and that the project has early access.
 - **Agent reads the names aloud or uses one voice:** the LLM dropped the `{Name}` tags. Keep the format rules if you edit the system prompt.
 - **Every agent line is labelled Agents:** this is expected. The transcript does not say which voice spoke.
 - **Still stuck:** run `agora project doctor --deep`.
