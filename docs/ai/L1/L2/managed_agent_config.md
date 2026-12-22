@@ -78,8 +78,8 @@ Voices default to Sydney (`jtEKaLYNn6iif5PR`) and John (`KWJiFWu2O9nMPYcR`). Set
 ### Session-Level Tuning
 
 - Lower `IdleTimeout` (e.g. 15) for short demos. It is a pointer field (`&idleTimeout`).
-- `DataChannel`, `EnableErrorMessage`, and `EnableMetrics` are set via `agentkit.WithParameters(&agentkit.SessionParams{...})` on the agent, not in `CreateSessionOptions`.
-- Switch `DataChannel` to `"sct"` only if you are not relying on RTM transcripts or the current RTM event handlers.
+- Raise or lower `MaxDuration` (`&maxDuration`, seconds) together with the client token lifetime.
+- There is no data channel, error message or metrics setting: v3 always delivers these over RTM (see above). Agent behaviour is set with the `agentkit.NewAgent(...)` options in `agent()`, not in `CreateSessionOptions`.
 
 ## Response Contract
 
@@ -123,7 +123,7 @@ After editing `agent.go`, run `make fmt && make verify-backend`.
 | Agent joins but never speaks                         | Wrong `GRADIUM_API_KEY` or voice IDs.                                  |
 | One voice only, or names read aloud                  | The LLM dropped the `{Name}` tags; restore the prompt's format rules.  |
 | Agent state stuck in `IDLE`                          | RTM subscribed before login, or the client is not subscribed to the channel. |
-| Metrics events missing                               | `EnableMetrics` is not true, `DataChannel` is not `"rtm"`, or the service did not emit metrics. |
+| Metrics events missing                               | RTM login failed or the client is not subscribed to the channel, or the service emitted no metrics for that turn. |
 | Build fails: `unknown field`                         | SDK version mismatch; run `go mod tidy` and check `server/go.mod`.      |
 
 ## See Also

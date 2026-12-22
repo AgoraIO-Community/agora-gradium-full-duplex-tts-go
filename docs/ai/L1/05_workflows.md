@@ -25,7 +25,7 @@ Edit `server/agent.go`:
 - **LLM:** change `managedLLMModel` to another Agora-managed OpenAI model (`gpt-4o-mini`, `gpt-4.1-mini`, `gpt-5-nano`, `gpt-5-mini`). For any other model, pass `APIKey` and `BaseURL` (BYOK).
 - **Single voice:** replacing `Speakers` with `VoiceID` makes it plain single-voice Gradium (no early access header); drop the `{Name}` prompt rules too.
 - **Stop path:** the by-ID fallback is `v3SessionStopper` (`client.Sessions.Stop`).
-- **Agent parameters:** edit `agentkit.WithParameters(...)` / `WithAdvancedFeatures(...)` for server-side RTM data channel, error messages, and metrics.
+- **Agent options:** edit the `agentkit.NewAgent(...)` options in `agent()` (`WithInstructions`, `WithGreeting`, `WithTurnDetectionConfig`) and the `WithStt` / `WithLlm` / `WithTts` vendors. RTM delivery is always on in v3, so there is nothing to set for the data channel, error messages or metrics; `agora-agents-go/v3` has no `WithParameters`, `WithAdvancedFeatures` or `SessionParams`.
 - **Session:** edit `agentkit.CreateSessionOptions{...}` fields like `IdleTimeout`, `MaxDuration` and `AudioScenario`.
 
 After editing, run `make fmt` and `make verify-backend`.
